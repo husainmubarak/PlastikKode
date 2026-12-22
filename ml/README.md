@@ -10,12 +10,13 @@ The current prototype was trained from the University of Bologna **Recycling Sym
 
 - Base: YOLO11n pretrained checkpoint, 416 px, CUDA RTX 3050 Laptop.
 - Training: 40 incremental epochs from the first 80-epoch run, adding 499 non-RIC hard-negative samples grouped by object between train and validation.
-- Held-out test: 7,699 images; 793 annotated RIC instances.
-- Precision: 0.327; recall: 0.985; mAP50: 0.477; mAP50-95: 0.426.
-- Result JSON: `model_evaluation.json`.
+- Held-out test at confidence 0.8 / IoU 0.5: 7,699 images; 786 true positives, 1,939 false positives and 7 false negatives (precision 0.288, recall 0.991, F1 0.447).
+- The same fixed-threshold evaluator selected 0.8 on validation (66 TP, 16 FP, 2 FN; precision 0.805, recall 0.971, F1 0.880). The large validation-to-test gap shows that the validation set does not represent held-out symbol/session diversity well enough.
+- Earlier threshold-agnostic Ultralytics test metrics: precision 0.327, recall 0.985, mAP50 0.477, mAP50-95 0.426.
+- Result JSON: `model_evaluation.json`, including top false-positive and false-negative examples.
 - Checkpoints and ONNX export are under the ignored `runs/` directory.
 
-The high recall with low precision means this checkpoint still produces too many false positives for automatic resin identification. Do not enable it in the app yet. It is a real detector candidate, not a resin-code classifier: OCR must read the number/text within a detected RIC region, and the app must abstain when the evidence is ambiguous.
+The high recall with low precision means this checkpoint still produces too many false positives for automatic resin identification. Sample errors include paper (`PAP20`) and iron (`FE40`) recycling marks, with predictions spanning much of the frame. Do not enable it in the app yet. The dedicated `Negative` folder only contains held-out test object IDs, so those images were deliberately not moved into training. New representative paper/metal and packaging-symbol negatives are required. It is a real detector candidate, not a resin-code classifier: OCR must read the number/text within a detected RIC region, and the app must abstain when the evidence is ambiguous.
 
 ### Reproduce
 
@@ -38,7 +39,7 @@ The app's OCR adapter uses native on-device Latin text recognition. It is not tr
 ## Next acceptance work
 
 - Inspect false positives and missed RICs by material, angle, size, contrast, embossing and clutter.
-- Improve annotation coverage and hard-negative diversity, then evaluate on a second independent real-world set.
+- Improve annotation coverage and hard-negative diversity with separate object IDs, then evaluate on a second independent real-world set.
 - Tune a confidence threshold using validation data and report precision/recall at that operating point.
 - Verify ONNX output and benchmark cold start, inference time and memory on Android hardware.
 - Only then bundle a model and enable the detector in the Flutter pipeline.

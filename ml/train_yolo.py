@@ -49,8 +49,8 @@ def main() -> None:
     if not best.is_file():
         raise SystemExit(f"Training did not produce weights: {best}")
     trained = YOLO(str(best))
-    metrics = trained.val(data=str(data), split="test", imgsz=args.imgsz, device=args.device)
-    print(f"TEST metrics: {metrics.results_dict}")
+    metrics = trained.val(data=str(data), split="val", imgsz=args.imgsz, device=args.device)
+    print(f"VALIDATION metrics: {metrics.results_dict}")
     if args.export_format != "none":
         exported = trained.export(
             format=args.export_format,

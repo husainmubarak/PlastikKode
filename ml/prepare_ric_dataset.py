@@ -109,6 +109,22 @@ def main() -> None:
             train_rows.append(row)  # type: ignore[arg-type]
         video_negative_counts[split] += 1
 
+    # The dataset's dedicated Negative folder contains frames without an RIC
+    # at all. Include only non-test objects so the official held-out IDs stay
+    # untouched. These negatives are especially important for avoiding a
+    # frame-wide detection on text and other package graphics.
+    for path in (video_root / "Negative").glob("*.jpg"):
+        oid = object_id(path.name)
+        if oid not in video_train_ids | video_val_ids:
+            continue
+        split = "val" if oid in video_val_ids else "train"
+        row = (path, None)
+        if split == "val":
+            val_rows.append(row)  # type: ignore[arg-type]
+        else:
+            train_rows.append(row)  # type: ignore[arg-type]
+        video_negative_counts[split] += 1
+
     def write_item(split: str, source_path: Path, box: tuple[int, int, int, int, int, int] | None, index: int) -> None:
         target_name = f"{index:06d}_{source_path.name}"
         image_target = output / split / "images" / target_name
