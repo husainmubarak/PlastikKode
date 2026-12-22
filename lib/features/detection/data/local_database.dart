@@ -13,9 +13,10 @@ class LocalDatabase {
     final root = await getDatabasesPath();
     final database = await openDatabase(
       p.join(root, 'plastikkode.db'),
-      version: 1,
+      version: 3,
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: _createSchema,
+      onUpgrade: _upgradeSchema,
     );
     return LocalDatabase._(database);
   }
@@ -24,7 +25,7 @@ class LocalDatabase {
     final database = await factory.openDatabase(
       inMemoryDatabasePath,
       options: OpenDatabaseOptions(
-        version: 1,
+        version: 3,
         onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: _createSchema,
       ),
@@ -81,6 +82,8 @@ class LocalDatabase {
     await db.execute(
       'CREATE INDEX idx_records_sync_status ON detection_records(sync_status)',
     );
+    await _createOutbox(db, includeOwnerId: true);
+    await _createDeletions(db);
 
     final batch = db.batch();
     for (final resin in resinCatalog) {
@@ -96,6 +99,53 @@ class LocalDatabase {
     }
     await batch.commit(noResult: true);
   }
+
+  static Future<void> _upgradeSchema(
+    Database db,
+    int oldVersion,
+    int newVersion,
+  ) async {
+    if (oldVersion < 2) {
+      await _createOutbox(db, includeOwnerId: false);
+      await db.execute('''
+        INSERT OR IGNORE INTO sync_outbox(record_id, operation, queued_at)
+        SELECT id, CASE WHEN deleted_at IS NULL THEN 'upsert' ELSE 'delete' END,
+          COALESCE(updated_at, created_at)
+        FROM detection_records WHERE sync_status != 'synced'
+      ''');
+    }
+    if (oldVersion < 3) {
+      await db.execute('ALTER TABLE sync_outbox ADD COLUMN owner_id TEXT');
+      await db.execute('''
+        UPDATE sync_outbox SET owner_id = (
+          SELECT owner_id FROM detection_records WHERE id = sync_outbox.record_id
+        )
+      ''');
+      await _createDeletions(db);
+    }
+  }
+
+  static Future<void> _createOutbox(
+    Database db, {
+    required bool includeOwnerId,
+  }) => db.execute('''
+    CREATE TABLE sync_outbox (
+      record_id TEXT PRIMARY KEY NOT NULL,
+      operation TEXT NOT NULL CHECK(operation IN ('upsert','delete')),
+      queued_at TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      last_error TEXT
+      ${includeOwnerId ? ', owner_id TEXT' : ''}
+    )
+  ''');
+
+  static Future<void> _createDeletions(Database db) => db.execute('''
+    CREATE TABLE sync_deletions (
+      record_id TEXT PRIMARY KEY NOT NULL,
+      owner_id TEXT NOT NULL,
+      deleted_at TEXT NOT NULL
+    )
+  ''');
 
   Future<void> close() => database.close();
 }

@@ -64,6 +64,10 @@ void main() {
       )),
       hasLength(1),
     );
+    final outbox = await local.database.query('sync_outbox');
+    expect(outbox, hasLength(1));
+    expect(outbox.single['record_id'], saved.id);
+    expect(outbox.single['operation'], 'upsert');
   });
 
   test(
@@ -98,6 +102,12 @@ void main() {
       stats = await detections.getStatistics();
       expect(stats.total, 1);
       expect(await detections.getById(dayTwo.id), isNull);
+      final deletion = await local.database.query(
+        'sync_outbox',
+        where: 'record_id = ?',
+        whereArgs: [dayTwo.id],
+      );
+      expect(deletion.single['operation'], 'delete');
     },
   );
 }

@@ -12,11 +12,20 @@ class SqliteDetectionRepository implements DetectionRepository {
 
   @override
   Future<void> save(DetectionRecord record) async {
-    await _db.insert(
-      'detection_records',
-      record.toMap(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await _db.transaction((txn) async {
+      await txn.insert(
+        'detection_records',
+        record.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      await _enqueue(
+        txn,
+        record.id,
+        'upsert',
+        record.updatedAt,
+        ownerId: record.ownerId,
+      );
+    });
   }
 
   @override
@@ -25,30 +34,39 @@ class SqliteDetectionRepository implements DetectionRepository {
     ResinType resin, {
     required bool corrected,
   }) async {
-    final rows = await _db.query(
-      'detection_records',
-      where: 'id = ? AND deleted_at IS NULL',
-      whereArgs: [id],
-      limit: 1,
-    );
-    if (rows.isEmpty) {
-      throw StateError('Detection record was not found or has been deleted.');
-    }
-    final record = DetectionRecord.fromMap(rows.first).manuallyConfirmed(
-      resin.code,
-      resin.abbreviation,
-      resin.materialName,
-      corrected: corrected,
-    );
-    final updated = await _db.update(
-      'detection_records',
-      record.toMap(),
-      where: 'id = ? AND deleted_at IS NULL',
-      whereArgs: [id],
-    );
-    if (updated != 1) {
-      throw StateError('Detection record could not be updated.');
-    }
+    await _db.transaction((txn) async {
+      final rows = await txn.query(
+        'detection_records',
+        where: 'id = ? AND deleted_at IS NULL',
+        whereArgs: [id],
+        limit: 1,
+      );
+      if (rows.isEmpty) {
+        throw StateError('Detection record was not found or has been deleted.');
+      }
+      final record = DetectionRecord.fromMap(rows.first).manuallyConfirmed(
+        resin.code,
+        resin.abbreviation,
+        resin.materialName,
+        corrected: corrected,
+      );
+      final updated = await txn.update(
+        'detection_records',
+        record.toMap(),
+        where: 'id = ? AND deleted_at IS NULL',
+        whereArgs: [id],
+      );
+      if (updated != 1) {
+        throw StateError('Detection record could not be updated.');
+      }
+      await _enqueue(
+        txn,
+        id,
+        'upsert',
+        record.updatedAt,
+        ownerId: record.ownerId,
+      );
+    });
   }
 
   @override
@@ -166,16 +184,46 @@ class SqliteDetectionRepository implements DetectionRepository {
   }
 
   @override
-  Future<void> softDelete(String id) => _db.update(
-    'detection_records',
-    {
-      'deleted_at': DateTime.now().toUtc().toIso8601String(),
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
-      'sync_status': RecordSyncStatus.pending.name,
-    },
-    where: 'id = ? AND deleted_at IS NULL',
-    whereArgs: [id],
-  );
+  Future<void> softDelete(String id) => _db.transaction((txn) async {
+    final now = DateTime.now().toUtc();
+    final rows = await txn.query(
+      'detection_records',
+      columns: ['owner_id'],
+      where: 'id = ? AND deleted_at IS NULL',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (rows.isEmpty) return;
+    final ownerId = rows.single['owner_id'] as String?;
+    final updated = await txn.update(
+      'detection_records',
+      {
+        'deleted_at': now.toIso8601String(),
+        'updated_at': now.toIso8601String(),
+        'sync_status': RecordSyncStatus.pending.name,
+      },
+      where: 'id = ? AND deleted_at IS NULL',
+      whereArgs: [id],
+    );
+    if (updated == 1) {
+      await _enqueue(txn, id, 'delete', now, ownerId: ownerId);
+    }
+  });
+
+  Future<void> _enqueue(
+    Transaction txn,
+    String recordId,
+    String operation,
+    DateTime queuedAt, {
+    String? ownerId,
+  }) => txn.insert('sync_outbox', {
+    'record_id': recordId,
+    'operation': operation,
+    'queued_at': queuedAt.toUtc().toIso8601String(),
+    'owner_id': ownerId,
+    'attempts': 0,
+    'last_error': null,
+  }, conflictAlgorithm: ConflictAlgorithm.replace);
 }
 
 class SqliteResinCatalogRepository implements ResinCatalogRepository {

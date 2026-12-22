@@ -1,3 +1,4 @@
+import 'inference_models.dart';
 import '../detection_record.dart';
 
 enum InferenceStatus {
@@ -19,6 +20,9 @@ class InferenceResult {
     this.finalConfidence,
     this.modelVersion,
     this.message,
+    this.detectionBounds = const [],
+    this.imageWidth,
+    this.imageHeight,
   });
 
   final InferenceStatus status;
@@ -29,6 +33,27 @@ class InferenceResult {
   final double? finalConfidence;
   final String? modelVersion;
   final String? message;
+  final List<NormalizedRect> detectionBounds;
+  final int? imageWidth;
+  final int? imageHeight;
+
+  InferenceResult copyWith({
+    List<NormalizedRect>? detectionBounds,
+    int? imageWidth,
+    int? imageHeight,
+  }) => InferenceResult(
+    status: status,
+    resinCode: resinCode,
+    rawOcrText: rawOcrText,
+    yoloConfidence: yoloConfidence,
+    ocrConfidence: ocrConfidence,
+    finalConfidence: finalConfidence,
+    modelVersion: modelVersion,
+    message: message,
+    detectionBounds: detectionBounds ?? this.detectionBounds,
+    imageWidth: imageWidth ?? this.imageWidth,
+    imageHeight: imageHeight ?? this.imageHeight,
+  );
 
   ReviewStatus? get reviewStatus => switch (status) {
     InferenceStatus.detected => ReviewStatus.confirmed,

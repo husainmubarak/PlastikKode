@@ -86,12 +86,18 @@ class RicInferencePipeline implements DetectionEngine {
       final confidence = confidences.isEmpty
           ? null
           : confidences.reduce((a, b) => a < b ? a : b);
-      final result = decision.decide(
-        detections: detections,
-        ocr: resolver.resolve(rawText),
-        ocrConfidence: confidence,
-        modelVersion: version,
-      );
+      final result = decision
+          .decide(
+            detections: detections,
+            ocr: resolver.resolve(rawText),
+            ocrConfidence: confidence,
+            modelVersion: version,
+          )
+          .copyWith(
+            detectionBounds: detections.map((item) => item.bounds).toList(),
+            imageWidth: prepared.width,
+            imageHeight: prepared.height,
+          );
       if (requireManualConfirmation &&
           result.status == InferenceStatus.detected) {
         return InferenceResult(
@@ -102,6 +108,9 @@ class RicInferencePipeline implements DetectionEngine {
           ocrConfidence: result.ocrConfidence,
           modelVersion: result.modelVersion,
           message: 'Kandidat kode terdeteksi. Konfirmasi manual diperlukan untuk model eksperimental.',
+          detectionBounds: result.detectionBounds,
+          imageWidth: result.imageWidth,
+          imageHeight: result.imageHeight,
         );
       }
       return result;

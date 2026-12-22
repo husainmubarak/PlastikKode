@@ -10,17 +10,21 @@ import '../../history/presentation/history_page.dart';
 import '../../resin_catalog/domain/resin_type.dart';
 import '../../resin_catalog/presentation/resin_detail_page.dart';
 import '../../statistics/presentation/statistics_page.dart';
+import '../../settings/presentation/settings_page.dart';
+import '../../sync/data/cloud_sync_service.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({
     super.key,
     this.detectionRepository,
     this.detectionEngine,
+    this.syncService,
     this.resinCatalogRepository,
     this.startupError,
   });
   final DetectionRepository? detectionRepository;
   final DetectionEngine? detectionEngine;
+  final CloudSyncService? syncService;
   final ResinCatalogRepository? resinCatalogRepository;
   final String? startupError;
   @override
@@ -49,6 +53,9 @@ class _HomeShellState extends State<HomeShell> {
             catalogRepository: widget.resinCatalogRepository,
             onDetect: () => _selectTab(1),
             startupError: widget.startupError,
+            modelReady:
+                widget.detectionEngine?.availability ==
+                InferenceAvailability.ready,
           ),
           DetectionPage(
             detectionRepository: widget.detectionRepository,
@@ -59,6 +66,7 @@ class _HomeShellState extends State<HomeShell> {
             key: _statisticsKey,
             repository: widget.detectionRepository,
           ),
+          SettingsPage(syncService: widget.syncService),
         ],
       ),
     ),
@@ -86,6 +94,11 @@ class _HomeShellState extends State<HomeShell> {
           selectedIcon: Icon(Icons.bar_chart_rounded),
           label: 'Statistik',
         ),
+        NavigationDestination(
+          icon: Icon(Icons.settings_outlined),
+          selectedIcon: Icon(Icons.settings_rounded),
+          label: 'Profil',
+        ),
       ],
     ),
   );
@@ -96,11 +109,13 @@ class _HomePage extends StatelessWidget {
     required this.repository,
     required this.catalogRepository,
     required this.onDetect,
+    required this.modelReady,
     this.startupError,
   });
   final DetectionRepository? repository;
   final ResinCatalogRepository? catalogRepository;
   final VoidCallback onDetect;
+  final bool modelReady;
   final String? startupError;
   @override
   Widget build(BuildContext context) => ListView(
@@ -129,7 +144,7 @@ class _HomePage extends StatelessWidget {
         ],
       ),
       const SizedBox(height: 18),
-      _StatusCard(startupError: startupError),
+      _StatusCard(startupError: startupError, modelReady: modelReady),
       const SizedBox(height: 20),
       _HeroCard(onTap: onDetect),
       const SizedBox(height: 26),
@@ -162,8 +177,9 @@ class _HomePage extends StatelessWidget {
 }
 
 class _StatusCard extends StatelessWidget {
-  const _StatusCard({this.startupError});
+  const _StatusCard({this.startupError, required this.modelReady});
   final String? startupError;
+  final bool modelReady;
   @override
   Widget build(BuildContext context) => Card(
     child: Padding(
@@ -189,14 +205,19 @@ class _StatusCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  startupError ?? 'Model deteksi belum tersedia',
+                  startupError ??
+                      (modelReady
+                          ? 'Model deteksi siap digunakan'
+                          : 'Model deteksi belum tersedia'),
                   style: Theme.of(context).textTheme.titleMedium
                       ?.copyWith(fontSize: 13),
                 ),
                 Text(
-                  startupError == null
-                      ? 'Aplikasi tidak membuat prediksi tanpa model.'
-                      : 'Fitur inti mungkin tidak dapat menyimpan catatan.',
+                  startupError != null
+                      ? 'Fitur inti mungkin tidak dapat menyimpan catatan.'
+                      : modelReady
+                      ? 'YOLO dan OCR berjalan di perangkat secara offline. Hasil tetap perlu diperiksa.'
+                      : 'Aplikasi tidak membuat prediksi tanpa model.',
                   style: Theme.of(context).textTheme.bodyMedium
                       ?.copyWith(fontSize: 11, color: AppColors.secondary),
                 ),

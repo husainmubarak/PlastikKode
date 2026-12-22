@@ -10,6 +10,7 @@ import '../domain/image_source_service.dart';
 import '../../resin_catalog/domain/resin_type.dart';
 import '../data/local_image_storage.dart';
 import '../domain/inference/inference_result.dart';
+import '../domain/inference/inference_models.dart';
 
 class DetectionResultPage extends StatefulWidget {
   const DetectionResultPage({
@@ -75,6 +76,16 @@ class _DetectionResultPageState extends State<DetectionResultPage> {
         'ocr_confidence': result.ocrConfidence,
         'final_confidence': result.finalConfidence,
         'message': result.message,
+        'detection_bounds': result.detectionBounds
+            .map(
+              (bounds) => {
+                'left': bounds.left,
+                'top': bounds.top,
+                'right': bounds.right,
+                'bottom': bounds.bottom,
+              },
+            )
+            .toList(),
       }),
     );
     try {
@@ -203,19 +214,35 @@ class _DetectionResultPageState extends State<DetectionResultPage> {
             borderRadius: BorderRadius.circular(28),
             child: AspectRatio(
               aspectRatio: 4 / 3,
-              child: Image.file(
-                _storedImage ?? widget.imageFile,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const ColoredBox(
-                  color: AppColors.mint,
-                  child: Center(
-                    child: Icon(
-                      Icons.broken_image_outlined,
-                      size: 48,
-                      color: AppColors.primary,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  const ColoredBox(color: AppColors.mint),
+                  Image.file(
+                    _storedImage ?? widget.imageFile,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => const Center(
+                      child: Icon(
+                        Icons.broken_image_outlined,
+                        size: 48,
+                        color: AppColors.primary,
+                      ),
                     ),
                   ),
-                ),
+                  if (widget.inference.detectionBounds.isNotEmpty &&
+                      widget.inference.imageWidth != null &&
+                      widget.inference.imageHeight != null)
+                    CustomPaint(
+                      painter: _DetectionBoundsPainter(
+                        bounds: widget.inference.detectionBounds,
+                        imageSize: Size(
+                          widget.inference.imageWidth!.toDouble(),
+                          widget.inference.imageHeight!.toDouble(),
+                        ),
+                        confidence: widget.inference.yoloConfidence,
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
@@ -278,16 +305,40 @@ class _DetectionResultPageState extends State<DetectionResultPage> {
                     label: 'Status model',
                     value: widget.inference.status.name,
                   ),
+                  if (widget.inference.resinCode != null)
+                    _DetailRow(
+                      label: 'Kandidat kode',
+                      value: resinCatalog
+                          .firstWhere(
+                            (item) => item.code == widget.inference.resinCode,
+                          )
+                          .abbreviation,
+                    ),
                   if (widget.inference.rawOcrText?.isNotEmpty == true)
                     _DetailRow(
                       label: 'Teks OCR',
                       value: widget.inference.rawOcrText!,
+                    ),
+                  if (widget.inference.yoloConfidence != null)
+                    _DetailRow(
+                      label: 'Confidence YOLO',
+                      value: _percent(widget.inference.yoloConfidence!),
+                    ),
+                  if (widget.inference.ocrConfidence != null)
+                    _DetailRow(
+                      label: 'Confidence OCR',
+                      value: _percent(widget.inference.ocrConfidence!),
                     ),
                   if (widget.inference.finalConfidence != null)
                     _DetailRow(
                       label: 'Keyakinan gabungan',
                       value:
                           '${(widget.inference.finalConfidence! * 100).round()}%',
+                    ),
+                  if (widget.inference.modelVersion != null)
+                    _DetailRow(
+                      label: 'Versi model',
+                      value: widget.inference.modelVersion!,
                     ),
                   if (widget.repository != null)
                     _DetailRow(
@@ -346,6 +397,9 @@ String _statusMessage(InferenceResult result) {
   if (resin != null && result.status == InferenceStatus.detected) {
     return '${resin.abbreviation} · ${resin.materialName}. Hasil berasal dari model pada perangkat.';
   }
+  if (resin != null && result.status == InferenceStatus.needsReview) {
+    return 'Kandidat ${resin.abbreviation}. ${result.message ?? 'Periksa dan konfirmasi hasil ini.'}';
+  }
   if (result.message?.isNotEmpty == true) return result.message!;
   return switch (result.status) {
     InferenceStatus.detected =>
@@ -362,6 +416,64 @@ String _statusMessage(InferenceResult result) {
     InferenceStatus.invalidImage =>
       'Format atau isi foto tidak dapat diproses.',
   };
+}
+
+String _percent(double confidence) => '${(confidence * 100).round()}%';
+
+class _DetectionBoundsPainter extends CustomPainter {
+  const _DetectionBoundsPainter({
+    required this.bounds,
+    required this.imageSize,
+    required this.confidence,
+  });
+
+  final List<NormalizedRect> bounds;
+  final Size imageSize;
+  final double? confidence;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final fitted = applyBoxFit(BoxFit.contain, imageSize, size);
+    final destination = Alignment.center.inscribe(
+      fitted.destination,
+      Offset.zero & size,
+    );
+    final stroke = Paint()
+      ..color = AppColors.emerald
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3;
+    for (final bounds in this.bounds) {
+      final rect = Rect.fromLTRB(
+        destination.left + destination.width * bounds.left,
+        destination.top + destination.height * bounds.top,
+        destination.left + destination.width * bounds.right,
+        destination.top + destination.height * bounds.bottom,
+      );
+      canvas.drawRect(rect, stroke);
+      final labelPainter = TextPainter(
+        text: TextSpan(
+          text: 'RIC${confidence == null ? '' : ' ${_percent(confidence!)}'}',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            backgroundColor: AppColors.forest,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      labelPainter.paint(
+        canvas,
+        Offset(rect.left, (rect.top - 18).clamp(0, size.height)),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DetectionBoundsPainter oldDelegate) =>
+      oldDelegate.bounds != bounds ||
+      oldDelegate.imageSize != imageSize ||
+      oldDelegate.confidence != confidence;
 }
 
 class _DetailRow extends StatelessWidget {

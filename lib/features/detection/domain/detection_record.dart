@@ -91,9 +91,11 @@ class DetectionRecord {
     ocrConfidence: (map['ocr_confidence'] as num?)?.toDouble(),
     finalConfidence: (map['final_confidence'] as num?)?.toDouble(),
     reviewStatus: ReviewStatus.values.byName(map['review_status']! as String),
-    isManuallyCorrected: map['is_manually_corrected'] == 1,
+    isManuallyCorrected:
+        map['is_manually_corrected'] == true ||
+        map['is_manually_corrected'] == 1,
     originalModelResult: map['original_model_result'] as String?,
-    imageLocalPath: map['image_local_path']! as String,
+    imageLocalPath: map['image_local_path'] as String? ?? '',
     imageCloudPath: map['image_cloud_path'] as String?,
     source: DetectionSource.values.byName(map['source']! as String),
     capturedAt: DateTime.parse(map['captured_at']! as String).toUtc(),

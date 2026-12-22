@@ -67,6 +67,9 @@ void main() {
     expect(result.status, InferenceStatus.needsReview);
     expect(result.resinCode, 1);
     expect(result.message, contains('Konfirmasi manual'));
+    expect(result.detectionBounds, hasLength(1));
+    expect(result.imageWidth, 80);
+    expect(result.imageHeight, 80);
   });
 
   test('missing native OCR confidence never promotes a result to detected', () {

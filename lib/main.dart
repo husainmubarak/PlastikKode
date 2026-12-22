@@ -8,6 +8,15 @@ import 'features/detection/data/onnx_yolo_detector.dart';
 import 'features/detection/data/ric_inference_pipeline.dart';
 import 'features/detection/data/sqlite_detection_repository.dart';
 import 'features/detection/domain/inference/inference_decision.dart';
+import 'features/sync/data/cloud_sync_service.dart';
+import 'features/sync/data/sqlite_sync_store.dart';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+const _supabasePublishableKey = String.fromEnvironment(
+  'SUPABASE_PUBLISHABLE_KEY',
+);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,7 +25,9 @@ Future<void> main() async {
     final detector = OnnxYoloDetector(minimumConfidence: .8);
     try {
       await detector.initialize();
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('PlastikKode YOLO initialization failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       // Keep the app usable with an explicit modelUnavailable result.
     }
     final pipeline = RicInferencePipeline(
@@ -29,11 +40,33 @@ Future<void> main() async {
         thresholds: InferenceThresholds(minimumYolo: .8, minimumOcr: .6),
       ),
     );
+    SupabaseClient? cloudClient;
+    if (_supabaseUrl.isNotEmpty && _supabasePublishableKey.isNotEmpty) {
+      try {
+        await Supabase.initialize(
+          url: _supabaseUrl,
+          publishableKey: _supabasePublishableKey,
+        );
+        cloudClient = Supabase.instance.client;
+      } catch (_) {
+        // Supabase remains an optional feature; local records stay available.
+      }
+    }
+    final syncService = CloudSyncService(
+      store: SqliteSyncStore(local.database),
+      client: cloudClient,
+    );
+    try {
+      await syncService.initialize();
+    } catch (_) {
+      // Failure to initialize cloud settings must not block offline use.
+    }
     runApp(
       PlastikKodeApp(
         detectionRepository: SqliteDetectionRepository(local.database),
         resinCatalogRepository: SqliteResinCatalogRepository(local.database),
         detectionEngine: pipeline,
+        syncService: syncService,
       ),
     );
   } catch (_) {
