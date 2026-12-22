@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../app/app_config.dart';
 import '../../../shared/widgets/recycling_drop_illustration.dart';
+import 'resin_guide_page.dart';
 
 class OnboardingPage extends StatelessWidget {
   const OnboardingPage({super.key, required this.onStart});
@@ -70,7 +71,16 @@ class OnboardingPage extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             FilledButton(
-              onPressed: onStart,
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (context) => ResinGuidePage(
+                    onContinue: () {
+                      Navigator.of(context).pop();
+                      onStart();
+                    },
+                  ),
+                ),
+              ),
               child: const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [

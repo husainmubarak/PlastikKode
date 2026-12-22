@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:plastikkode/app/app.dart';
 import 'package:plastikkode/features/home/presentation/home_shell.dart';
+import 'package:plastikkode/features/onboarding/presentation/resin_guide_page.dart';
 import 'package:plastikkode/features/notifications/data/daily_tips_notification_service.dart';
 import 'package:plastikkode/features/notifications/data/nearby_recycling_repository.dart';
 import 'package:plastikkode/features/notifications/presentation/notification_center_page.dart';
@@ -25,10 +26,60 @@ void main() {
     );
     await tester.tap(find.text('Baca Panduan'));
     await tester.pumpAndSettle();
+    expect(find.text('Panduan Kode Resin'), findsOneWidget);
+    expect(find.text('Kenali jenis plastikmu'), findsOneWidget);
+    expect(find.text('PET'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('botol detergen'),
+      240,
+      scrollable: find.descendant(
+        of: find.byType(ResinGuidePage),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(find.text('HDPE'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('gelas plastik'),
+      240,
+      scrollable: find.descendant(
+        of: find.byType(ResinGuidePage),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(find.text('PP'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Cara daur ulang yang tepat'),
+      240,
+      scrollable: find.descendant(
+        of: find.byType(ResinGuidePage),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(find.text('Cara daur ulang yang tepat'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('Setorkan ke bank sampah'),
+      240,
+      scrollable: find.descendant(
+        of: find.byType(ResinGuidePage),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(find.textContaining('Setorkan ke bank sampah'), findsOneWidget);
+    await tester.tap(find.text('Lanjut ke Beranda'));
+    await tester.pumpAndSettle();
     expect(find.text('Halo, Pengguna.'), findsOneWidget);
     expect(find.text('PlastikKode'), findsOneWidget);
     expect(find.text('Model deteksi belum tersedia'), findsNothing);
     expect(find.text('PET'), findsOneWidget);
+  });
+
+  testWidgets('skip on onboarding still opens home directly', (tester) async {
+    await tester.pumpWidget(const PlastikKodeApp());
+    await tester.tap(find.text('Lewati dulu'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Halo, Pengguna.'), findsOneWidget);
+    expect(find.text('Panduan Kode Resin'), findsNothing);
   });
 
   testWidgets('profile edits update the home greeting and are saved', (
