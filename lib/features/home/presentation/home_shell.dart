@@ -2,16 +2,38 @@ import 'package:flutter/material.dart';
 
 import '../../../app/app_config.dart';
 import '../../../shared/widgets/ric_illustration.dart';
+import '../../detection/domain/detection_repository.dart';
+import '../../detection/domain/detection_record.dart';
 import '../../detection/presentation/detection_page.dart';
+import '../../history/presentation/history_page.dart';
+import '../../resin_catalog/domain/resin_type.dart';
+import '../../resin_catalog/presentation/resin_detail_page.dart';
+import '../../statistics/presentation/statistics_page.dart';
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+  const HomeShell({
+    super.key,
+    this.detectionRepository,
+    this.resinCatalogRepository,
+    this.startupError,
+  });
+  final DetectionRepository? detectionRepository;
+  final ResinCatalogRepository? resinCatalogRepository;
+  final String? startupError;
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+  final _historyKey = GlobalKey<HistoryPageState>();
+  final _statisticsKey = GlobalKey<StatisticsPageState>();
+
+  void _selectTab(int value) {
+    setState(() => _index = value);
+    if (value == 2) _historyKey.currentState?.reload();
+    if (value == 3) _statisticsKey.currentState?.reload();
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -19,24 +41,24 @@ class _HomeShellState extends State<HomeShell> {
       child: IndexedStack(
         index: _index,
         children: [
-          const _HomePage(),
-          const DetectionPage(),
-          const _PlaceholderPage(
-            icon: Icons.history_rounded,
-            title: 'Riwayat',
-            message: 'Riwayat lokal akan tersedia setelah penyimpanan database di Milestone 3.',
+          _HomePage(
+            repository: widget.detectionRepository,
+            catalogRepository: widget.resinCatalogRepository,
+            onDetect: () => _selectTab(1),
+            startupError: widget.startupError,
           ),
-          const _PlaceholderPage(
-            icon: Icons.bar_chart_rounded,
-            title: 'Statistik',
-            message: 'Statistik akan dihitung dari catatan deteksi lokal pada Milestone 3.',
+          DetectionPage(detectionRepository: widget.detectionRepository),
+          HistoryPage(key: _historyKey, repository: widget.detectionRepository),
+          StatisticsPage(
+            key: _statisticsKey,
+            repository: widget.detectionRepository,
           ),
         ],
       ),
     ),
     bottomNavigationBar: NavigationBar(
       selectedIndex: _index,
-      onDestinationSelected: (value) => setState(() => _index = value),
+      onDestinationSelected: _selectTab,
       destinations: const [
         NavigationDestination(
           icon: Icon(Icons.home_outlined),
@@ -64,7 +86,16 @@ class _HomeShellState extends State<HomeShell> {
 }
 
 class _HomePage extends StatelessWidget {
-  const _HomePage();
+  const _HomePage({
+    required this.repository,
+    required this.catalogRepository,
+    required this.onDetect,
+    this.startupError,
+  });
+  final DetectionRepository? repository;
+  final ResinCatalogRepository? catalogRepository;
+  final VoidCallback onDetect;
+  final String? startupError;
   @override
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
@@ -92,15 +123,9 @@ class _HomePage extends StatelessWidget {
         ],
       ),
       const SizedBox(height: 18),
-      const _StatusCard(),
+      _StatusCard(startupError: startupError),
       const SizedBox(height: 20),
-      _HeroCard(
-        onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Alur deteksi segera hadir di Milestone 2.'),
-          ),
-        ),
-      ),
+      _HeroCard(onTap: onDetect),
       const SizedBox(height: 26),
       Row(
         children: [
@@ -114,17 +139,25 @@ class _HomePage extends StatelessWidget {
         ],
       ),
       const SizedBox(height: 12),
-      const _RicGrid(),
+      _RicGrid(
+        catalogRepository: catalogRepository,
+        onSelected: (resin) => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ResinDetailPage(resin: resin),
+          ),
+        ),
+      ),
       const SizedBox(height: 24),
       Text('Aktivitas kamu', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 12),
-      const _EmptyActivity(),
+      _RecentActivity(repository: repository),
     ],
   );
 }
 
 class _StatusCard extends StatelessWidget {
-  const _StatusCard();
+  const _StatusCard({this.startupError});
+  final String? startupError;
   @override
   Widget build(BuildContext context) => Card(
     child: Padding(
@@ -150,12 +183,14 @@ class _StatusCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Model deteksi belum tersedia',
+                  startupError ?? 'Model deteksi belum tersedia',
                   style: Theme.of(context).textTheme.titleMedium
                       ?.copyWith(fontSize: 13),
                 ),
                 Text(
-                  'Aplikasi tidak membuat prediksi tanpa model.',
+                  startupError == null
+                      ? 'Aplikasi tidak membuat prediksi tanpa model.'
+                      : 'Fitur inti mungkin tidak dapat menyimpan catatan.',
                   style: Theme.of(context).textTheme.bodyMedium
                       ?.copyWith(fontSize: 11, color: AppColors.secondary),
                 ),
@@ -256,130 +291,141 @@ class _HeroCard extends StatelessWidget {
 }
 
 class _RicGrid extends StatelessWidget {
-  const _RicGrid();
-  static const labels = ['PET', 'HDPE', 'PVC', 'LDPE', 'PP', 'PS', 'OTHER'];
+  const _RicGrid({required this.catalogRepository, required this.onSelected});
+  final ResinCatalogRepository? catalogRepository;
+  final ValueChanged<ResinType> onSelected;
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 9,
-    runSpacing: 9,
-    children: List.generate(
-      7,
-      (i) => Container(
-        width: (MediaQuery.sizeOf(context).width - 58) / 4,
-        padding: const EdgeInsets.symmetric(vertical: 11),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(17),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Column(
-          children: [
-            Text(
-              '${i + 1}',
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: AppColors.primary,
+  Widget build(BuildContext context) => FutureBuilder<List<ResinType>>(
+    future: catalogRepository?.getAll() ?? Future.value(resinCatalog),
+    builder: (context, snapshot) {
+      final resins = snapshot.data ?? resinCatalog;
+      return Wrap(
+        spacing: 9,
+        runSpacing: 9,
+        children: List.generate(
+          resins.length,
+          (i) => InkWell(
+            borderRadius: BorderRadius.circular(17),
+            onTap: () => onSelected(resins[i]),
+            child: Container(
+              width: (MediaQuery.sizeOf(context).width - 58) / 4,
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(17),
+                border: Border.all(color: AppColors.border),
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              labels[i],
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: AppColors.secondary,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-class _EmptyActivity extends StatelessWidget {
-  const _EmptyActivity();
-  @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(18),
-      child: Row(
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: const BoxDecoration(
-              color: AppColors.mint,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.photo_camera_outlined,
-              color: AppColors.primary,
-            ),
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Belum ada deteksi',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.text,
+              child: Column(
+                children: [
+                  Text(
+                    '${resins[i].code}',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primary,
+                    ),
                   ),
-                ),
-                SizedBox(height: 3),
-                Text(
-                  'Hasil yang tersimpan akan muncul di sini.',
-                  style: TextStyle(fontSize: 12, color: AppColors.secondary),
-                ),
-              ],
+                  const SizedBox(height: 2),
+                  Text(
+                    resins[i].abbreviation,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.secondary,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ],
-      ),
-    ),
+        ),
+      );
+    },
   );
 }
 
-class _PlaceholderPage extends StatelessWidget {
-  const _PlaceholderPage({
-    required this.icon,
-    required this.title,
-    required this.message,
-  });
-  final IconData icon;
-  final String title;
-  final String message;
+class _RecentActivity extends StatelessWidget {
+  const _RecentActivity({required this.repository});
+  final DetectionRepository? repository;
   @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(28),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 76,
-            height: 76,
-            decoration: const BoxDecoration(
-              color: AppColors.mint,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, size: 34, color: AppColors.primary),
+  Widget build(BuildContext context) => FutureBuilder<DetectionStatistics>(
+    future:
+        repository?.getStatistics() ??
+        Future.value(
+          const DetectionStatistics(
+            total: 0,
+            byCode: {},
+            dailyCounts: {},
+            needsReview: 0,
+            notDetected: 0,
           ),
-          const SizedBox(height: 18),
-          Text(title, style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 8),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge
-                ?.copyWith(color: AppColors.secondary),
+        ),
+    builder: (context, snapshot) {
+      final total = snapshot.data?.total ?? 0;
+      return Column(
+        children: [
+          Card(
+            child: ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: AppColors.mint,
+                child: Icon(Icons.insights_rounded, color: AppColors.primary),
+              ),
+              title: Text('$total catatan tersimpan'),
+              subtitle: const Text(
+                'Jumlah aktivitas deteksi di perangkat ini.',
+              ),
+            ),
+          ),
+          FutureBuilder<List<DetectionRecord>>(
+            future:
+                repository?.getRecords() ??
+                Future.value(const <DetectionRecord>[]),
+            builder: (context, recordSnapshot) {
+              final records = recordSnapshot.data ?? const <DetectionRecord>[];
+              if (records.isEmpty) {
+                return Card(
+                  child: ListTile(
+                    leading: const Icon(
+                      Icons.photo_camera_outlined,
+                      color: AppColors.primary,
+                    ),
+                    title: const Text('Belum ada deteksi'),
+                    subtitle: const Text(
+                      'Hasil yang tersimpan akan muncul di sini.',
+                    ),
+                  ),
+                );
+              }
+              return Column(
+                children: records
+                    .take(2)
+                    .map(
+                      (record) => Card(
+                        child: ListTile(
+                          leading: const CircleAvatar(
+                            backgroundColor: AppColors.mint,
+                            child: Icon(
+                              Icons.recycling,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          title: Text(
+                            record.resinLabel ?? 'Kode belum dikenali',
+                          ),
+                          subtitle: Text(
+                            record.reviewStatus == ReviewStatus.notDetected
+                                ? 'Model belum tersedia'
+                                : 'Tersimpan di perangkat',
+                          ),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              );
+            },
           ),
         ],
-      ),
-    ),
+      );
+    },
   );
 }

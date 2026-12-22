@@ -3,16 +3,22 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../../app/app_config.dart';
+import '../domain/detection_record.dart';
+import '../domain/detection_repository.dart';
 import '../domain/image_source_service.dart';
+import '../../resin_catalog/domain/resin_type.dart';
+import '../data/local_image_storage.dart';
 
 class DetectionResultPage extends StatefulWidget {
   const DetectionResultPage({
     super.key,
     required this.imageFile,
     required this.source,
+    this.repository,
   });
   final File imageFile;
   final CaptureSource source;
+  final DetectionRepository? repository;
 
   @override
   State<DetectionResultPage> createState() => _DetectionResultPageState();
@@ -20,15 +26,60 @@ class DetectionResultPage extends StatefulWidget {
 
 class _DetectionResultPageState extends State<DetectionResultPage> {
   int? _manualCode;
-  static const _resins = [
-    ('PET/PETE', 'Polyethylene Terephthalate'),
-    ('HDPE', 'High-Density Polyethylene'),
-    ('PVC/V', 'Polyvinyl Chloride'),
-    ('LDPE', 'Low-Density Polyethylene'),
-    ('PP', 'Polypropylene'),
-    ('PS', 'Polystyrene'),
-    ('OTHER', 'Resin lainnya'),
-  ];
+  String? _recordId;
+  String? _saveError;
+  bool _saving = true;
+  late final Future<void> _saveFuture;
+  File? _storedImage;
+  @override
+  void initState() {
+    super.initState();
+    _saveFuture = _saveInitialRecord();
+  }
+
+  Future<void> _saveInitialRecord() async {
+    final repository = widget.repository;
+    if (repository == null) {
+      _saving = false;
+      return;
+    }
+    final record = DetectionRecord(
+      imageLocalPath: widget.imageFile.path,
+      source: widget.source == CaptureSource.camera
+          ? DetectionSource.camera
+          : DetectionSource.gallery,
+      reviewStatus: ReviewStatus.notDetected,
+      originalModelResult: 'model_missing',
+    );
+    try {
+      final stored = await const LocalImageStorage().preserve(widget.imageFile);
+      _storedImage = stored;
+      await repository.save(
+        DetectionRecord(
+          id: record.id,
+          imageLocalPath: stored.path,
+          source: record.source,
+          reviewStatus: record.reviewStatus,
+          originalModelResult: record.originalModelResult,
+          capturedAt: record.capturedAt,
+          createdAt: record.createdAt,
+          updatedAt: record.updatedAt,
+        ),
+      );
+      _recordId = record.id;
+      if (mounted) setState(() => _saving = false);
+    } catch (_) {
+      try {
+        if (_storedImage != null && await _storedImage!.exists()) {
+          await _storedImage!.delete();
+        }
+      } catch (_) {
+        // Keep the original save error visible; an orphaned private image is harmless.
+      }
+      _saveError = 'Foto atau catatan belum tersimpan ke riwayat lokal.';
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
   Future<void> _chooseManualCode() async {
     final selected = await showModalBottomSheet<int>(
@@ -50,7 +101,7 @@ class _DetectionResultPageState extends State<DetectionResultPage> {
                   ?.copyWith(color: AppColors.secondary),
             ),
             const SizedBox(height: 14),
-            for (var index = 0; index < _resins.length; index++)
+            for (var index = 0; index < resinCatalog.length; index++)
               ListTile(
                 leading: CircleAvatar(
                   backgroundColor: AppColors.mint,
@@ -60,8 +111,8 @@ class _DetectionResultPageState extends State<DetectionResultPage> {
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
-                title: Text(_resins[index].$1),
-                subtitle: Text(_resins[index].$2),
+                title: Text(resinCatalog[index].abbreviation),
+                subtitle: Text(resinCatalog[index].materialName),
                 onTap: () => Navigator.pop(context, index + 1),
               ),
           ],
@@ -69,6 +120,36 @@ class _DetectionResultPageState extends State<DetectionResultPage> {
       ),
     );
     if (selected != null && mounted) {
+      await _saveFuture;
+      final repository = widget.repository;
+      final recordId = _recordId;
+      if (repository != null && recordId == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(_saveError ?? 'Foto belum tersimpan.')),
+          );
+        }
+        return;
+      }
+      if (repository != null && recordId != null) {
+        try {
+          await repository.confirmManually(
+            recordId,
+            resinCatalog[selected - 1],
+          );
+        } catch (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Pilihan dipilih, tetapi gagal disimpan secara lokal.',
+                ),
+              ),
+            );
+          }
+          return;
+        }
+      }
       setState(() => _manualCode = selected);
     }
   }
@@ -86,7 +167,7 @@ class _DetectionResultPageState extends State<DetectionResultPage> {
             child: AspectRatio(
               aspectRatio: 4 / 3,
               child: Image.file(
-                widget.imageFile,
+                _storedImage ?? widget.imageFile,
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => const ColoredBox(
                   color: AppColors.mint,
@@ -128,7 +209,7 @@ class _DetectionResultPageState extends State<DetectionResultPage> {
                       Text(
                         manual == null
                             ? 'Model YOLO dan OCR belum terpasang. Belum ada hasil deteksi AI untuk foto ini.'
-                            : '${_resins[manual - 1].$1} · ${_resins[manual - 1].$2}. Pilihan ini berasal dari konfirmasi kamu.',
+                            : '${resinCatalog[manual - 1].abbreviation} · ${resinCatalog[manual - 1].materialName}. Pilihan ini berasal dari konfirmasi kamu.',
                         style: Theme.of(context).textTheme.bodyMedium
                             ?.copyWith(color: AppColors.secondary),
                       ),
@@ -157,6 +238,13 @@ class _DetectionResultPageState extends State<DetectionResultPage> {
                         : 'Galeri',
                   ),
                   _DetailRow(label: 'Status model', value: 'Belum tersedia'),
+                  if (widget.repository != null)
+                    _DetailRow(
+                      label: 'Penyimpanan',
+                      value: _saving
+                          ? 'Menyimpan…'
+                          : (_saveError ?? 'Tersimpan lokal'),
+                    ),
                 ],
               ),
             ),

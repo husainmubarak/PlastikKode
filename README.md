@@ -4,7 +4,7 @@ Aplikasi Flutter untuk membantu mengenali Resin Identification Code (RIC) pada k
 
 ## Status
 
-Milestone 1 dan 2 selesai: fondasi Flutter Android/iOS, onboarding, design system hijau, beranda, serta alur kamera/galeri dan tinjau hasil. Riwayat dan statistik masih placeholder untuk Milestone 3. Belum ada model YOLO/OCR, database lokal, atau konfigurasi cloud.
+Milestone 1–3 selesai: fondasi Flutter Android/iOS, onboarding, kamera/galeri, hasil manual tanpa tebakan AI, penyimpanan SQLite lokal, katalog resin, riwayat, dan statistik lokal. Belum ada model YOLO/OCR maupun konfigurasi cloud.
 
 ## Prasyarat dan menjalankan
 
@@ -33,10 +33,14 @@ lib/
     home/presentation/          Shell tab dan beranda
     onboarding/presentation/    Welcome screen
     detection/
-      domain/                   Kontrak sumber gambar dan status model
-      presentation/             Kamera, galeri, pratinjau, koreksi manual
+      data/                     SQLite, database lokal, penyimpanan foto
+      domain/                   Record, kontrak repository, status model
+      presentation/             Kamera, galeri, hasil dan koreksi manual
+    history/presentation/       Riwayat, filter, detail, soft delete
+    statistics/presentation/    Statistik dari record lokal
+    resin_catalog/               Katalog resin terstruktur dan detail
   shared/widgets/               Ilustrasi RIC reusable
-test/                           Widget test milestone 1
+test/                           Widget dan SQLite repository tests
 docs/design_reference.png      Referensi komposisi visual
 ```
 
@@ -48,5 +52,9 @@ Dependency pihak ketiga saat ini:
 
 - `camera: ^0.12.2` untuk live preview, capture kamera, dan flash (Dart 3.12+).
 - `image_picker: ^1.2.4` untuk pemilihan foto galeri (Flutter 3.41/Dart 3.11+).
+- `sqflite: ^2.4.8` dan `path: ^1.9.1` untuk SQLite lokal pada Android/iOS.
+- `uuid: ^4.7.0` untuk ID record yang stabil.
+- `path_provider: ^2.1.5` untuk direktori foto lokal aplikasi.
+- `sqflite_common_ffi: ^2.4.8` hanya untuk test repository SQLite in-memory.
 
-Keduanya diterbitkan oleh Flutter team dan mendukung Android SDK 24+ serta iOS 13+. Runtime ML, database, konektivitas, dan sync akan dipilih di milestone terkait setelah aset/backend diketahui.
+`camera` dan `image_picker` diterbitkan oleh Flutter team dan mendukung Android SDK 24+ serta iOS 13+. Runtime ML, autentikasi, konektivitas, dan sync belum dikonfigurasi.

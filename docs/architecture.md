@@ -9,7 +9,7 @@ main.dart → PlastikKodeApp → OnboardingPage → HomeShell
                                       └────── Beranda / Deteksi / Riwayat / Statistik
 ```
 
-Deteksi memiliki kontrak `ImageSourceService`, implementasi platform untuk galeri, dan `DetectionEngine` availability contract. `CameraCapturePage` mengelola live preview/capture dan lifecycle kamera. Hasil yang belum diproses model menyatakan model tidak tersedia; input manual ditandai jelas sebagai pilihan pengguna. Riwayat dan statistik masih placeholder.
+Deteksi memiliki kontrak `ImageSourceService`, implementasi platform untuk galeri, dan `DetectionEngine` availability contract. `CameraCapturePage` mengelola live preview/capture dan lifecycle kamera. Hasil yang belum diproses model menyatakan model tidak tersedia; input manual ditandai jelas sebagai pilihan pengguna.
 
 ```text
 Deteksi → Kamera langsung / Galeri → Validasi gambar → Tinjau foto
@@ -17,8 +17,4 @@ Deteksi → Kamera langsung / Galeri → Validasi gambar → Tinjau foto
                                                    └→ Pilihan manual pengguna (opsional)
 ```
 
-Pada milestone selanjutnya, inferensi dan database akan dipisah dari UI melalui kontrak domain/data. Database lokal menjadi sumber utama sebelum sinkronisasi cloud.
-
-## Batas kemampuan saat ini
-
-Belum ada model YOLO/OCR, pipeline inferensi, database, autentikasi, atau backend cloud. UI secara eksplisit menyatakan model belum tersedia dan tidak membuat prediksi.
+SQLite lokal menyimpan record deteksi, katalog resin, status review, metadata model, dan status sync. Foto dipindahkan ke direktori application support, sementara metadata foto menyimpan path lokal. Riwayat melakukan query dan agregasi langsung pada SQLite. Outbox dan transport cloud belum dibuat; sync status lokal disiapkan untuk Milestone 5.

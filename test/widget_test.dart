@@ -10,12 +10,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Halo!'), findsOneWidget);
     expect(find.text('Model deteksi belum tersedia'), findsOneWidget);
-    expect(find.text('PET'), findsNWidgets(2));
+    expect(find.text('HDPE'), findsOneWidget);
   });
 
-  testWidgets('navigation opens labelled milestone placeholders', (
-    tester,
-  ) async {
+  testWidgets('navigation opens local history and statistics', (tester) async {
     await tester.pumpWidget(const PlastikKodeApp());
     await tester.tap(find.text('Lewati dulu'));
     await tester.pumpAndSettle();
@@ -24,7 +22,11 @@ void main() {
     expect(find.text('Pilih sumber gambar'), findsOneWidget);
     await tester.tap(find.text('Riwayat'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Riwayat lokal akan tersedia'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Belum ada catatan deteksi.'), findsOneWidget);
+    await tester.tap(find.text('Statistik'));
+    await tester.pumpAndSettle();
+    expect(find.text('Statistik lokal'), findsOneWidget);
   });
 
   test(

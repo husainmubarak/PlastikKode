@@ -4,13 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app/app_config.dart';
+import '../domain/detection_repository.dart';
 import '../domain/image_source_service.dart';
 import 'camera_capture_page.dart';
 import 'detection_result_page.dart';
 
 class DetectionPage extends StatefulWidget {
-  const DetectionPage({super.key, this.imageSourceService});
+  const DetectionPage({
+    super.key,
+    this.imageSourceService,
+    this.detectionRepository,
+  });
   final ImageSourceService? imageSourceService;
+  final DetectionRepository? detectionRepository;
 
   @override
   State<DetectionPage> createState() => _DetectionPageState();
@@ -65,7 +71,11 @@ class _DetectionPageState extends State<DetectionPage> {
   Future<void> _showResult(File file, CaptureSource source) =>
       Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => DetectionResultPage(imageFile: file, source: source),
+          builder: (_) => DetectionResultPage(
+            imageFile: file,
+            source: source,
+            repository: widget.detectionRepository,
+          ),
         ),
       );
 
