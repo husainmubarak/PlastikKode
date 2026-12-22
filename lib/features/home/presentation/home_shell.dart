@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -22,10 +23,14 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
+  static const _scanHistoryKey = 'offline_scan_history_v1';
   late final DailyTipsNotificationService _notificationService =
       widget.notificationService ?? LocalDailyTipsNotificationService();
   int _index = 0;
   final List<_ScanRecord> _scans = [];
+  Future<void> _scanSaveQueue = Future<void>.value();
+  bool _scanHistoryLoaded = false;
+  bool _scanHistoryReadFailed = false;
   String _profileName = 'Pengguna';
   String _profileLocation = '';
   String? _profilePhotoPath;
@@ -40,13 +45,89 @@ class _HomeShellState extends State<HomeShell> {
 
   Future<void> _loadProfile() async {
     final preferences = await SharedPreferences.getInstance();
+    final scansRecordedWhileLoading = List<_ScanRecord>.of(_scans);
+    List<_ScanRecord> savedScans;
+    var historyLoadFailed = false;
+    try {
+      savedScans = _decodeScanHistory(preferences.getString(_scanHistoryKey));
+    } on FormatException catch (error, stackTrace) {
+      debugPrint('Could not read local scan history: $error\n$stackTrace');
+      savedScans = [];
+      historyLoadFailed = true;
+    }
     if (!mounted) return;
     setState(() {
       _profileName = preferences.getString('profile_name') ?? 'Pengguna';
       _profileLocation = preferences.getString('profile_location') ?? '';
       _profilePhotoPath = preferences.getString('profile_photo_path');
       _dailyTipsEnabled = preferences.getBool('daily_tips_enabled') ?? false;
+      _scans
+        ..clear()
+        ..addAll(savedScans)
+        ..addAll(scansRecordedWhileLoading)
+        ..sort((first, second) {
+          return second.scannedAt.compareTo(first.scannedAt);
+        });
+      _scanHistoryLoaded = true;
+      _scanHistoryReadFailed = historyLoadFailed;
     });
+    if (historyLoadFailed) {
+      _showNotificationMessage('Riwayat pemindaian lokal tidak dapat dibaca.');
+    } else if (scansRecordedWhileLoading.isNotEmpty) {
+      _queueScanHistorySave();
+    }
+  }
+
+  List<_ScanRecord> _decodeScanHistory(String? encodedHistory) {
+    if (encodedHistory == null || encodedHistory.isEmpty) return [];
+
+    final decoded = jsonDecode(encodedHistory);
+    if (decoded is! List<dynamic>) {
+      throw const FormatException('Local scan history must be a list.');
+    }
+
+    return decoded.map((entry) {
+      if (entry is! Map<String, dynamic>) {
+        throw const FormatException('A local scan record is invalid.');
+      }
+      final material = entry['material'];
+      final scannedAt = entry['scannedAt'];
+      if (material is! String || scannedAt is! String) {
+        throw const FormatException('A local scan record is incomplete.');
+      }
+      final date = DateTime.tryParse(scannedAt);
+      if (material.trim().isEmpty || date == null) {
+        throw const FormatException('A local scan record is invalid.');
+      }
+      return _ScanRecord(material: material, scannedAt: date);
+    }).toList();
+  }
+
+  void _queueScanHistorySave() {
+    if (!_scanHistoryLoaded) return;
+    if (_scanHistoryReadFailed) {
+      _showNotificationMessage(
+        'Riwayat lokal bermasalah; pemindaian baru belum dapat disimpan.',
+      );
+      return;
+    }
+    final encoded = jsonEncode(
+      _scans.map((scan) => scan.toJson()).toList(growable: false),
+    );
+    _scanSaveQueue = _scanSaveQueue
+        .then((_) async {
+          final preferences = await SharedPreferences.getInstance();
+          final saved = await preferences.setString(_scanHistoryKey, encoded);
+          if (!saved) throw StateError('Local scan history was not saved.');
+        })
+        .catchError((Object error, StackTrace stackTrace) {
+          debugPrint('Could not save local scan history: $error\n$stackTrace');
+          if (mounted) {
+            _showNotificationMessage(
+              'Pemindaian belum berhasil disimpan di perangkat.',
+            );
+          }
+        });
   }
 
   Future<bool> _setDailyTips(bool enabled) async {
@@ -201,6 +282,7 @@ class _HomeShellState extends State<HomeShell> {
       );
       _index = 2;
     });
+    _queueScanHistorySave();
     if (_dailyTipsEnabled && totalScans % 10 == 0) {
       unawaited(_notifyMilestone(totalScans));
     }
@@ -355,6 +437,8 @@ class _HomePage extends StatelessWidget {
         ],
       ),
       const SizedBox(height: 20),
+      const _OfflineStorageBanner(),
+      const SizedBox(height: 14),
       _HeroCard(onTap: onStartDetection),
       const SizedBox(height: 20),
       _ScanStatisticsCard(scans: scans, onOpenHistory: onOpenHistory),
@@ -382,6 +466,48 @@ class _HomePage extends StatelessWidget {
       const SizedBox(height: 12),
       _RecentScans(scans: scans),
     ],
+  );
+}
+
+class _OfflineStorageBanner extends StatelessWidget {
+  const _OfflineStorageBanner();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+    decoration: BoxDecoration(
+      color: AppColors.mint,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: AppColors.border),
+    ),
+    child: const Row(
+      children: [
+        Icon(Icons.cloud_off_rounded, color: AppColors.primary, size: 23),
+        SizedBox(width: 11),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Mode Offline Aktif',
+                style: TextStyle(
+                  color: AppColors.forest,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
+              ),
+              SizedBox(height: 2),
+              Text(
+                'Pemindaian Tersimpan Lokal',
+                style: TextStyle(color: AppColors.secondary, fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+        Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 19),
+      ],
+    ),
   );
 }
 
@@ -1225,6 +1351,11 @@ class _ScanRecord {
 
   final String material;
   final DateTime scannedAt;
+
+  Map<String, String> toJson() => {
+    'material': material,
+    'scannedAt': scannedAt.toIso8601String(),
+  };
 }
 
 class _DetectionPage extends StatelessWidget {

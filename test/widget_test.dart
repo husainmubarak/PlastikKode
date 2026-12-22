@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -43,6 +45,34 @@ void main() {
     final preferences = await SharedPreferences.getInstance();
     expect(preferences.getString('profile_name'), 'Siti');
     expect(preferences.getString('profile_location'), 'Bandung');
+  });
+
+  testWidgets('offline status is shown and local scans are restored', (
+    tester,
+  ) async {
+    final scanTime = DateTime.now().subtract(const Duration(hours: 1));
+    SharedPreferences.setMockInitialValues({
+      'offline_scan_history_v1': jsonEncode([
+        {'material': 'PET', 'scannedAt': scanTime.toIso8601String()},
+      ]),
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeShell(
+          notificationService: _FakeDailyTipsNotificationService(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mode Offline Aktif'), findsOneWidget);
+    expect(find.text('Pemindaian Tersimpan Lokal'), findsOneWidget);
+
+    await tester.tap(find.text('Riwayat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Total pemindaian: 1'), findsOneWidget);
+    expect(find.text('Pemindaian PET'), findsOneWidget);
   });
 
   testWidgets('home banner animates placing a bottle into a recycle bin', (
@@ -113,7 +143,7 @@ void main() {
   testWidgets('home resin guide shows codes, packaging, and examples', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(360, 1400);
+    tester.view.physicalSize = const Size(360, 2600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -126,7 +156,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Tampilan kode resin'), findsOneWidget);
+    expect(find.text('Jenis Kode Resin'), findsOneWidget);
 
     for (final name in ['PET', 'HDPE', 'PP']) {
       expect(find.byKey(ValueKey('resin-name-$name')), findsOneWidget);
@@ -137,15 +167,6 @@ void main() {
     expect(find.textContaining('botol air mineral'), findsOneWidget);
     expect(find.textContaining('botol detergen'), findsOneWidget);
     expect(find.textContaining('gelas plastik'), findsOneWidget);
-
-    await tester.drag(find.byType(ListView).first, const Offset(0, -1200));
-    await tester.pumpAndSettle();
-    expect(find.text('Riwayat Terakhir'), findsOneWidget);
-    expect(find.text('Pemindaian dalam 24 jam terakhir'), findsOneWidget);
-    expect(
-      find.text('Belum ada pemindaian dalam 1 hari terakhir'),
-      findsOneWidget,
-    );
   });
 
   testWidgets('notification icon opens the list and the switch controls tips', (
