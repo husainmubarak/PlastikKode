@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plastikkode/app/app.dart';
 
@@ -30,5 +31,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Total pemindaian: 0'), findsOneWidget);
     expect(find.text('Belum ada pemindaian'), findsOneWidget);
+    expect(find.text('Tren Pemindaian 7 Hari Terakhir'), findsOneWidget);
+    expect(find.text('Daftar Pemindaian'), findsOneWidget);
+    expect(
+      tester.getRect(find.byType(TextField)).top,
+      lessThan(tester.getRect(find.widgetWithText(ChoiceChip, 'Semua')).top),
+    );
+    expect(
+      tester.getRect(find.widgetWithText(ChoiceChip, 'Semua')).top,
+      lessThan(
+        tester.getRect(find.text('Tren Pemindaian 7 Hari Terakhir')).top,
+      ),
+    );
+    expect(
+      tester.getRect(find.text('Tren Pemindaian 7 Hari Terakhir')).top,
+      lessThan(tester.getRect(find.text('Daftar Pemindaian')).top),
+    );
   });
 }

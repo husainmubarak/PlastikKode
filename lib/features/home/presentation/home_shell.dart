@@ -447,13 +447,6 @@ class _HistoryPageState extends State<_HistoryPage> {
           ],
         ),
         const SizedBox(height: 16),
-        _WeeklyTrend(scans: widget.scans),
-        const SizedBox(height: 22),
-        Text(
-          'Daftar pemindaian',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        const SizedBox(height: 12),
         TextField(
           controller: _searchController,
           onChanged: (value) => setState(() => _query = value.trim()),
@@ -485,7 +478,14 @@ class _HistoryPageState extends State<_HistoryPage> {
               ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 20),
+        _WeeklyTrend(scans: widget.scans),
+        const SizedBox(height: 22),
+        Text(
+          'Daftar Pemindaian',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 12),
         if (visibleScans.isEmpty)
           _HistoryEmpty(isFiltered: widget.scans.isNotEmpty)
         else
@@ -531,7 +531,10 @@ class _WeeklyTrend extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Tren 7 hari', style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              'Tren Pemindaian 7 Hari Terakhir',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
             const SizedBox(height: 4),
             Text(
               'Total pemindaian: ${scans.length}',
