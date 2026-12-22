@@ -17,8 +17,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Halo, Pengguna.'), findsOneWidget);
     expect(find.text('PlastikKode'), findsOneWidget);
-    expect(find.text('Model deteksi belum tersedia'), findsOneWidget);
-    expect(find.text('PET'), findsNWidgets(2));
+    expect(find.text('Model deteksi belum tersedia'), findsNothing);
+    expect(find.text('PET'), findsOneWidget);
   });
 
   testWidgets('profile edits update the home greeting and are saved', (
@@ -43,6 +43,72 @@ void main() {
     final preferences = await SharedPreferences.getInstance();
     expect(preferences.getString('profile_name'), 'Siti');
     expect(preferences.getString('profile_location'), 'Bandung');
+  });
+
+  testWidgets('home banner animates placing a bottle into a recycle bin', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeShell(
+          notificationService: _FakeDailyTipsNotificationService(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    final movingBottle = find.byKey(const ValueKey('banner-plastic-bottle'));
+    final movingHand = find.byKey(const ValueKey('banner-putting-hand'));
+    final initialBottleTop = tester.getTopLeft(movingBottle).dy;
+    final initialHandTop = tester.getTopLeft(movingHand).dy;
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(find.text('Cek jenis plastikmu'), findsOneWidget);
+    expect(find.text('Mulai deteksi'), findsOneWidget);
+    expect(
+      tester.getTopLeft(movingBottle).dy,
+      greaterThan(initialBottleTop + 3),
+    );
+    expect(tester.getTopLeft(movingHand).dy, greaterThan(initialHandTop + 3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('home scan statistics links to history details', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeShell(
+          notificationService: _FakeDailyTipsNotificationService(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Statistik Pemindaian Anda'), findsOneWidget);
+    expect(find.byKey(const ValueKey('scan-statistics-donut')), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('scan-statistics-total')))
+          .data,
+      '0',
+    );
+
+    await tester.scrollUntilVisible(
+      find.text('Lihat detail statistik'),
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(
+      find.widgetWithText(OutlinedButton, 'Lihat detail statistik'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lihat detail statistik'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Riwayat & Statistik'), findsOneWidget);
   });
 
   testWidgets('notification icon opens the list and the switch controls tips', (

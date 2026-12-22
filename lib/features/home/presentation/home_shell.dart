@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,7 +11,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../app/app_config.dart';
 import '../../notifications/data/daily_tips_notification_service.dart';
 import '../../notifications/presentation/notification_center_page.dart';
-import '../../../shared/widgets/ric_illustration.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, this.notificationService});
@@ -215,11 +215,13 @@ class _HomeShellState extends State<HomeShell> {
           _HomePage(
             name: _profileName,
             photoPath: _profilePhotoPath,
+            scans: _scans,
             dailyTipsEnabled: _dailyTipsEnabled,
             notificationBusy: _notificationBusy,
             onNotificationTap: _openNotifications,
             onProfileTap: _openProfile,
             onStartDetection: () => setState(() => _index = 1),
+            onOpenHistory: () => setState(() => _index = 2),
           ),
           _DetectionPage(onDetectionResult: _recordScan),
           _HistoryPage(
@@ -263,20 +265,24 @@ class _HomePage extends StatelessWidget {
   const _HomePage({
     required this.name,
     required this.photoPath,
+    required this.scans,
     required this.dailyTipsEnabled,
     required this.notificationBusy,
     required this.onNotificationTap,
     required this.onProfileTap,
     required this.onStartDetection,
+    required this.onOpenHistory,
   });
 
   final String name;
   final String? photoPath;
+  final List<_ScanRecord> scans;
   final bool dailyTipsEnabled;
   final bool notificationBusy;
   final VoidCallback onNotificationTap;
   final VoidCallback onProfileTap;
   final VoidCallback onStartDetection;
+  final VoidCallback onOpenHistory;
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -348,10 +354,10 @@ class _HomePage extends StatelessWidget {
           ),
         ],
       ),
-      const SizedBox(height: 18),
-      const _StatusCard(),
       const SizedBox(height: 20),
       _HeroCard(onTap: onStartDetection),
+      const SizedBox(height: 20),
+      _ScanStatisticsCard(scans: scans, onOpenHistory: onOpenHistory),
       const SizedBox(height: 26),
       Row(
         children: [
@@ -374,54 +380,197 @@ class _HomePage extends StatelessWidget {
   );
 }
 
-class _StatusCard extends StatelessWidget {
-  const _StatusCard();
+class _ScanStatisticsCard extends StatelessWidget {
+  const _ScanStatisticsCard({required this.scans, required this.onOpenHistory});
+
+  final List<_ScanRecord> scans;
+  final VoidCallback onOpenHistory;
+
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: const BoxDecoration(
-              color: Color(0xFFFFF2D9),
-              shape: BoxShape.circle,
+  Widget build(BuildContext context) {
+    final counts = {'PET': 0, 'HDPE': 0, 'PP': 0};
+    var otherCount = 0;
+    for (final scan in scans) {
+      final material = scan.material.toUpperCase();
+      if (counts.containsKey(material)) {
+        counts[material] = counts[material]! + 1;
+      } else {
+        otherCount++;
+      }
+    }
+
+    final segments = [
+      _ScanStatisticSegment('PET', counts['PET']!, AppColors.primary),
+      _ScanStatisticSegment('HDPE', counts['HDPE']!, AppColors.emerald),
+      _ScanStatisticSegment('PP', counts['PP']!, const Color(0xFF5CA9A0)),
+      if (otherCount > 0)
+        _ScanStatisticSegment('Lainnya', otherCount, const Color(0xFF92A49A)),
+    ];
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Statistik Pemindaian Anda',
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
-            child: const Icon(
-              Icons.memory_rounded,
-              color: Color(0xFF987128),
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            const SizedBox(height: 16),
+            Row(
               children: [
-                Text(
-                  'Model deteksi belum tersedia',
-                  style: Theme.of(context).textTheme.titleMedium
-                      ?.copyWith(fontSize: 13),
+                SizedBox.square(
+                  dimension: 112,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      CustomPaint(
+                        key: const ValueKey('scan-statistics-donut'),
+                        painter: _ScanDonutPainter(
+                          segments: segments,
+                          total: scans.length,
+                        ),
+                        child: const SizedBox.expand(),
+                      ),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${scans.length}',
+                            key: const ValueKey('scan-statistics-total'),
+                            style: Theme.of(context).textTheme.headlineSmall
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.text,
+                                ),
+                          ),
+                          const Text(
+                            'pemindaian',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: AppColors.secondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-                Text(
-                  'Aplikasi tidak membuat prediksi tanpa model.',
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(fontSize: 11, color: AppColors.secondary),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final segment in segments)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 9,
+                                height: 9,
+                                decoration: BoxDecoration(
+                                  color: segment.color,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              Expanded(
+                                child: Text(
+                                  segment.label,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ),
+                              Text(
+                                '${segment.count}',
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ],
             ),
-          ),
-          const Icon(
-            Icons.info_outline_rounded,
-            color: AppColors.secondary,
-            size: 19,
-          ),
-        ],
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: onOpenHistory,
+                icon: const Icon(Icons.bar_chart_rounded, size: 18),
+                label: const Text('Lihat detail statistik'),
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
+}
+
+class _ScanStatisticSegment {
+  const _ScanStatisticSegment(this.label, this.count, this.color);
+
+  final String label;
+  final int count;
+  final Color color;
+}
+
+class _ScanDonutPainter extends CustomPainter {
+  const _ScanDonutPainter({required this.segments, required this.total});
+
+  final List<_ScanStatisticSegment> segments;
+  final int total;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const strokeWidth = 16.0;
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.shortestSide / 2 - strokeWidth / 2;
+    final bounds = Rect.fromCircle(center: center, radius: radius);
+    final track = Paint()
+      ..color = AppColors.border
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+    canvas.drawCircle(center, radius, track);
+    if (total == 0) return;
+
+    var startAngle = -math.pi / 2;
+    for (final segment in segments) {
+      if (segment.count == 0) continue;
+      final sweep = 2 * math.pi * segment.count / total;
+      final gap = math.min(.045, sweep * .15);
+      final paint = Paint()
+        ..color = segment.color
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = strokeWidth;
+      canvas.drawArc(bounds, startAngle + gap / 2, sweep - gap, false, paint);
+      startAngle += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ScanDonutPainter oldDelegate) {
+    if (total != oldDelegate.total ||
+        segments.length != oldDelegate.segments.length) {
+      return true;
+    }
+    for (var index = 0; index < segments.length; index++) {
+      final current = segments[index];
+      final old = oldDelegate.segments[index];
+      if (current.label != old.label ||
+          current.count != old.count ||
+          current.color != old.color) {
+        return true;
+      }
+    }
+    return false;
+  }
 }
 
 class _HeroCard extends StatelessWidget {
@@ -429,62 +578,65 @@ class _HeroCard extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(20, 20, 16, 18),
+    padding: const EdgeInsets.fromLTRB(18, 16, 12, 16),
     decoration: BoxDecoration(
       gradient: const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [AppColors.forest, AppColors.primary, AppColors.emerald],
       ),
-      borderRadius: BorderRadius.circular(28),
+      borderRadius: BorderRadius.circular(20),
       boxShadow: [
         BoxShadow(
           color: AppColors.primary.withValues(alpha: .2),
-          blurRadius: 22,
-          offset: const Offset(0, 10),
+          blurRadius: 16,
+          offset: const Offset(0, 7),
         ),
       ],
     ),
     child: Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: .16),
-                  borderRadius: BorderRadius.circular(30),
+                  borderRadius: BorderRadius.circular(20),
                 ),
                 child: const Text(
-                  'PLASTIK LEBIH DIPAHAMI',
+                  'KENALI KODE RESIN',
                   style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
                     fontSize: 9,
-                    letterSpacing: .8,
+                    letterSpacing: .6,
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 9),
               Text(
-                'Identifikasi plastik\ndalam satu foto',
-                style: Theme.of(context).textTheme.titleLarge
-                    ?.copyWith(color: Colors.white, fontSize: 20, height: 1.2),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Kenali simbol resin pada kemasanmu.',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Colors.white.withValues(alpha: .82),
-                  fontSize: 12,
+                'Cek jenis plastikmu',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: Colors.white,
+                  fontSize: 19,
+                  height: 1.15,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 5),
+              Text(
+                'Cari tahu keamanan dan potensi daur ulang dari kemasanmu.',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Colors.white.withValues(alpha: .82),
+                  fontSize: 11,
+                ),
+              ),
+              const SizedBox(height: 11),
               FilledButton.tonalIcon(
                 onPressed: onTap,
                 icon: const Icon(Icons.center_focus_strong_rounded, size: 18),
@@ -492,15 +644,284 @@ class _HeroCard extends StatelessWidget {
                 style: FilledButton.styleFrom(
                   backgroundColor: Colors.white,
                   foregroundColor: AppColors.forest,
-                  minimumSize: const Size(0, 42),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  minimumSize: const Size(0, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(width: 2),
-        const RicIllustration(compact: true),
+        const SizedBox(width: 4),
+        const _DetectionBannerArtwork(),
+      ],
+    ),
+  );
+}
+
+class _DetectionBannerArtwork extends StatefulWidget {
+  const _DetectionBannerArtwork();
+
+  @override
+  State<_DetectionBannerArtwork> createState() =>
+      _DetectionBannerArtworkState();
+}
+
+class _DetectionBannerArtworkState extends State<_DetectionBannerArtwork>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _controller,
+    builder: (context, _) {
+      final progress = _controller.value;
+      final handLowering = Curves.easeInOut.transform(
+        (progress / .46).clamp(0.0, 1.0).toDouble(),
+      );
+      final handRetracting = Curves.easeInOut.transform(
+        ((progress - .46) / .34).clamp(0.0, 1.0).toDouble(),
+      );
+      final handTop = -5 + 18 * handLowering - 18 * handRetracting;
+      final bottleDropProgress = Curves.easeIn.transform(
+        ((progress - .46) / .27).clamp(0.0, 1.0).toDouble(),
+      );
+      final bottleTop = progress < .46
+          ? handTop + 25
+          : 38 + 18 * bottleDropProgress;
+      final handOpacity = (1 - ((progress - .74) / .12))
+          .clamp(0.0, 1.0)
+          .toDouble();
+      final bottleOpacity = (1 - ((progress - .58) / .19))
+          .clamp(0.0, 1.0)
+          .toDouble();
+
+      return SizedBox(
+        width: 96,
+        height: 104,
+        child: Stack(
+          alignment: Alignment.center,
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              width: 88,
+              height: 88,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: .1),
+              ),
+            ),
+            Positioned(
+              top: 10,
+              right: 7,
+              child: Icon(
+                Icons.auto_awesome_rounded,
+                color: Colors.white.withValues(alpha: .8),
+                size: 15,
+              ),
+            ),
+            Positioned(
+              top: handTop,
+              left: 31,
+              child: Opacity(
+                opacity: handOpacity,
+                child: const _RecyclingHand(
+                  key: ValueKey('banner-putting-hand'),
+                ),
+              ),
+            ),
+            Positioned(
+              top: bottleTop,
+              left: 38,
+              child: Opacity(
+                opacity: bottleOpacity,
+                child: Transform.rotate(
+                  angle: -.35 + .5 * bottleDropProgress,
+                  child: const _PlasticBottle(
+                    key: ValueKey('banner-plastic-bottle'),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 24,
+              bottom: 8,
+              child: Container(
+                width: 48,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDDF5E8),
+                  borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(12),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.forest.withValues(alpha: .18),
+                      blurRadius: 8,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.recycling_rounded,
+                  color: AppColors.primary,
+                  size: 27,
+                ),
+              ),
+            ),
+            Positioned(
+              left: 18,
+              bottom: 47,
+              child: Container(
+                width: 60,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(5),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.forest.withValues(alpha: .18),
+                      blurRadius: 5,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              left: 36,
+              bottom: 55,
+              child: Container(
+                width: 24,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDDF5E8),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+            Positioned(
+              right: 1,
+              bottom: 1,
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xFFDDF5E8), width: 2),
+                ),
+                child: const Icon(
+                  Icons.center_focus_strong_rounded,
+                  color: AppColors.primary,
+                  size: 19,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+class _RecyclingHand extends StatelessWidget {
+  const _RecyclingHand({super.key});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 34,
+    height: 38,
+    child: Stack(
+      children: [
+        Positioned(
+          top: 0,
+          left: 11,
+          child: Container(
+            width: 12,
+            height: 17,
+            decoration: const BoxDecoration(
+              color: Color(0xFFBDEBD2),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(5)),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 7,
+          left: 1,
+          child: Transform.rotate(
+            angle: 3.1416,
+            child: const Icon(
+              Icons.back_hand_rounded,
+              color: Color(0xFFF0B28B),
+              size: 32,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _PlasticBottle extends StatelessWidget {
+  const _PlasticBottle({super.key});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 20,
+    height: 26,
+    child: Stack(
+      alignment: Alignment.topCenter,
+      children: [
+        Positioned(
+          top: 0,
+          child: Container(
+            width: 8,
+            height: 5,
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFD166),
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 4,
+          child: Container(
+            width: 17,
+            height: 21,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE6F5FF),
+              border: Border.all(color: Colors.white, width: 1.5),
+              borderRadius: BorderRadius.circular(6),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.forest.withValues(alpha: .2),
+                  blurRadius: 4,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: const Icon(
+              Icons.water_drop_rounded,
+              color: AppColors.primary,
+              size: 11,
+            ),
+          ),
+        ),
       ],
     ),
   );
