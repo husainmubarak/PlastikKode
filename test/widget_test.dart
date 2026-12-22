@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plastikkode/app/app.dart';
+import 'package:plastikkode/features/detection/domain/inference_availability.dart';
 
 void main() {
   testWidgets('onboarding enters home without fake AI results', (tester) async {
@@ -20,12 +21,19 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Deteksi'));
     await tester.pumpAndSettle();
-    expect(
-      find.textContaining('Alur kamera dan pemilihan gambar hadir'),
-      findsOneWidget,
-    );
+    expect(find.text('Pilih sumber gambar'), findsOneWidget);
     await tester.tap(find.text('Riwayat'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Riwayat lokal akan tersedia'), findsOneWidget);
   });
+
+  test(
+    'inference stays unavailable until real local models are configured',
+    () {
+      expect(
+        const UnavailableDetectionEngine().availability,
+        InferenceAvailability.modelMissing,
+      );
+    },
+  );
 }

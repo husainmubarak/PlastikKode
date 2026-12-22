@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../app/app_config.dart';
 import '../../../shared/widgets/ric_illustration.dart';
+import '../../detection/presentation/detection_page.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -19,11 +20,7 @@ class _HomeShellState extends State<HomeShell> {
         index: _index,
         children: [
           const _HomePage(),
-          const _PlaceholderPage(
-            icon: Icons.center_focus_strong_rounded,
-            title: 'Deteksi',
-            message: 'Alur kamera dan pemilihan gambar hadir di Milestone 2. Model AI belum tersedia.',
-          ),
+          const DetectionPage(),
           const _PlaceholderPage(
             icon: Icons.history_rounded,
             title: 'Riwayat',

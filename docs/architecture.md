@@ -9,7 +9,15 @@ main.dart → PlastikKodeApp → OnboardingPage → HomeShell
                                       └────── Beranda / Deteksi / Riwayat / Statistik
 ```
 
-Halaman deteksi, riwayat, dan statistik masih berupa placeholder berlabel. Pada milestone selanjutnya, inferensi dan database akan dipisah dari UI melalui kontrak domain/data. Database lokal menjadi sumber utama sebelum sinkronisasi cloud.
+Deteksi memiliki kontrak `ImageSourceService`, implementasi platform untuk galeri, dan `DetectionEngine` availability contract. `CameraCapturePage` mengelola live preview/capture dan lifecycle kamera. Hasil yang belum diproses model menyatakan model tidak tersedia; input manual ditandai jelas sebagai pilihan pengguna. Riwayat dan statistik masih placeholder.
+
+```text
+Deteksi → Kamera langsung / Galeri → Validasi gambar → Tinjau foto
+                                                   └→ Model belum tersedia
+                                                   └→ Pilihan manual pengguna (opsional)
+```
+
+Pada milestone selanjutnya, inferensi dan database akan dipisah dari UI melalui kontrak domain/data. Database lokal menjadi sumber utama sebelum sinkronisasi cloud.
 
 ## Batas kemampuan saat ini
 

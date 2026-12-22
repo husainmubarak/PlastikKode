@@ -1,6 +1,6 @@
 # Integrasi Model
 
-Status: belum ada aset model di repository. Tidak ada runtime YOLO atau OCR yang ditambahkan di Milestone 1.
+Status: belum ada aset model di repository. Tidak ada runtime YOLO atau OCR yang ditambahkan sampai model nyata tersedia. `UnavailableDetectionEngine` melaporkan kondisi model missing; halaman hasil tidak mengarang prediksi.
 
 Sebelum memilih runtime, sediakan bobot YOLO hasil ekspor beserta dokumentasi input size, tensor layout, urutan channel, normalisasi, output tensor, label map, NMS, quantization, dan versi model. OCR harus menyertakan binary/model lokal agar penggunaan pertama dan inferensi dapat berlangsung offline.
 
