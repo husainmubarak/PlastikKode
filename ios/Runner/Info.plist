@@ -28,6 +28,8 @@
 	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>PlastikKode memerlukan akses foto untuk memilih foto profil.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>PlastikKode menggunakan lokasi saat Anda mencari bank sampah terdekat.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

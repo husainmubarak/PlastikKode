@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,20 +8,29 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../app/app_config.dart';
+import '../../notifications/data/daily_tips_notification_service.dart';
+import '../../notifications/presentation/notification_center_page.dart';
 import '../../../shared/widgets/ric_illustration.dart';
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+  const HomeShell({super.key, this.notificationService});
+
+  final DailyTipsNotificationService? notificationService;
+
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
 
 class _HomeShellState extends State<HomeShell> {
+  late final DailyTipsNotificationService _notificationService =
+      widget.notificationService ?? LocalDailyTipsNotificationService();
   int _index = 0;
   final List<_ScanRecord> _scans = [];
   String _profileName = 'Pengguna';
   String _profileLocation = '';
   String? _profilePhotoPath;
+  bool _dailyTipsEnabled = false;
+  bool _notificationBusy = false;
 
   @override
   void initState() {
@@ -35,7 +45,104 @@ class _HomeShellState extends State<HomeShell> {
       _profileName = preferences.getString('profile_name') ?? 'Pengguna';
       _profileLocation = preferences.getString('profile_location') ?? '';
       _profilePhotoPath = preferences.getString('profile_photo_path');
+      _dailyTipsEnabled = preferences.getBool('daily_tips_enabled') ?? false;
     });
+  }
+
+  Future<bool> _setDailyTips(bool enabled) async {
+    if (_notificationBusy || enabled == _dailyTipsEnabled) {
+      return _dailyTipsEnabled;
+    }
+    setState(() => _notificationBusy = true);
+    try {
+      if (!enabled) {
+        await _notificationService.disableDailyTips();
+        final preferences = await SharedPreferences.getInstance();
+        final saved = await preferences.setBool('daily_tips_enabled', false);
+        if (!saved) throw StateError('Notification setting was not saved.');
+        if (!mounted) return _dailyTipsEnabled;
+        setState(() => _dailyTipsEnabled = false);
+        _showNotificationMessage('Tips harian dimatikan.');
+        return false;
+      }
+
+      final granted = await _notificationService.enableDailyTips();
+      if (!mounted) return _dailyTipsEnabled;
+      if (!granted) {
+        _showNotificationMessage(
+          'Izin notifikasi belum diberikan. Ubah izinnya di pengaturan perangkat.',
+        );
+        return _dailyTipsEnabled;
+      }
+      final preferences = await SharedPreferences.getInstance();
+      final saved = await preferences.setBool('daily_tips_enabled', true);
+      if (!saved) throw StateError('Notification setting was not saved.');
+      if (!mounted) return _dailyTipsEnabled;
+      setState(() => _dailyTipsEnabled = true);
+      _showNotificationMessage(
+        'Tips daur ulang harian aktif. Notifikasi dijadwalkan pukul 09.00.',
+      );
+      return true;
+    } on StateError {
+      if (mounted) {
+        _showNotificationMessage('Notifikasi gagal diatur. Coba lagi.');
+      }
+      return _dailyTipsEnabled;
+    } on PlatformException {
+      if (mounted) {
+        _showNotificationMessage(
+          'Pengaturan notifikasi perangkat gagal dibuka.',
+        );
+      }
+      return _dailyTipsEnabled;
+    } on Exception {
+      if (mounted) {
+        _showNotificationMessage('Notifikasi gagal diatur. Coba lagi.');
+      }
+      return _dailyTipsEnabled;
+    } finally {
+      if (mounted) setState(() => _notificationBusy = false);
+    }
+  }
+
+  Future<void> _openNotifications() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => NotificationCenterPage(
+        scanCount: _scans.length,
+        tipsEnabled: _dailyTipsEnabled,
+        onToggleTips: _setDailyTips,
+      ),
+    ),
+  );
+
+  Future<void> _notifyMilestone(int totalScans) async {
+    try {
+      await _notificationService.showScanMilestone(totalScans);
+    } on StateError {
+      if (mounted) {
+        _showNotificationMessage(
+          'Pencapaian dicatat, tetapi notifikasi gagal.',
+        );
+      }
+    } on PlatformException {
+      if (mounted) {
+        _showNotificationMessage(
+          'Pencapaian dicatat, tetapi notifikasi gagal.',
+        );
+      }
+    } on Exception {
+      if (mounted) {
+        _showNotificationMessage(
+          'Pencapaian dicatat, tetapi notifikasi gagal.',
+        );
+      }
+    }
+  }
+
+  void _showNotificationMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _saveProfile({
@@ -86,6 +193,7 @@ class _HomeShellState extends State<HomeShell> {
   );
 
   void _recordScan(String material) {
+    final totalScans = _scans.length + 1;
     setState(() {
       _scans.insert(
         0,
@@ -93,6 +201,9 @@ class _HomeShellState extends State<HomeShell> {
       );
       _index = 2;
     });
+    if (_dailyTipsEnabled && totalScans % 10 == 0) {
+      unawaited(_notifyMilestone(totalScans));
+    }
   }
 
   @override
@@ -104,6 +215,9 @@ class _HomeShellState extends State<HomeShell> {
           _HomePage(
             name: _profileName,
             photoPath: _profilePhotoPath,
+            dailyTipsEnabled: _dailyTipsEnabled,
+            notificationBusy: _notificationBusy,
+            onNotificationTap: _openNotifications,
             onProfileTap: _openProfile,
             onStartDetection: () => setState(() => _index = 1),
           ),
@@ -149,12 +263,18 @@ class _HomePage extends StatelessWidget {
   const _HomePage({
     required this.name,
     required this.photoPath,
+    required this.dailyTipsEnabled,
+    required this.notificationBusy,
+    required this.onNotificationTap,
     required this.onProfileTap,
     required this.onStartDetection,
   });
 
   final String name;
   final String? photoPath;
+  final bool dailyTipsEnabled;
+  final bool notificationBusy;
+  final VoidCallback onNotificationTap;
   final VoidCallback onProfileTap;
   final VoidCallback onStartDetection;
 
@@ -188,6 +308,19 @@ class _HomePage extends StatelessWidget {
                       ?.copyWith(color: AppColors.secondary),
                 ),
               ],
+            ),
+          ),
+          IconButton(
+            onPressed: notificationBusy ? null : onNotificationTap,
+            tooltip: 'Notifikasi',
+            icon: Badge(
+              isLabelVisible: dailyTipsEnabled,
+              child: Icon(
+                dailyTipsEnabled
+                    ? Icons.notifications_active_outlined
+                    : Icons.notifications_none_rounded,
+                color: dailyTipsEnabled ? AppColors.primary : AppColors.text,
+              ),
             ),
           ),
           IconButton(
