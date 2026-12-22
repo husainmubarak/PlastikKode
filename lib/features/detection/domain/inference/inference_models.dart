@@ -62,5 +62,5 @@ class YoloDetection {
 class OcrObservation {
   const OcrObservation({required this.rawText, required this.confidence});
   final String rawText;
-  final double confidence;
+  final double? confidence;
 }

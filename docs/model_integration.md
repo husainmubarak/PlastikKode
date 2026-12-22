@@ -1,9 +1,7 @@
-﻿# Integrasi Model
+# Integrasi model
 
-Status: pipeline dan kontrak inferensi Milestone 4 tersedia, tetapi belum ada aset model maupun adapter runtime di repository. Aplikasi tetap memakai `UnavailableDetectionEngine` secara default dan menyatakan model tidak tersedia; tidak ada prediksi sintetis.
+Pipeline preprocessing, ROI, resin-code resolver, keputusan hasil, dan OCR Latin native tersedia. Android memakai ML Kit Latin yang dibundel. OCR bukan model yang dilatih dari dataset RIC. iOS belum siap sampai resource Latin ML Kit dimasukkan ke target Xcode dan diuji.
 
-Alur pipeline yang sudah diimplementasikan: validasi dan normalisasi orientasi/ukuran gambar, YOLO, crop ROI, OCR, resolver token RIC 1–7, lalu kebijakan keputusan. Keputusan menahan hasil yang lemah, ambigu, atau bertentangan untuk pemeriksaan manual. Gambar HEIC/HEIF belum didukung; picker hanya menerima JPEG, PNG, dan WebP.
+YOLO11n sudah dilatih sebagai detektor satu kelas `ric_logo` dan diekspor ONNX. Dataset, lisensi, split, instruksi reproduksi, dan metrik dicatat di [`ml/README.md`](../ml/README.md). Pada held-out test (7.699 gambar, 793 anotasi RIC), precision 0,327, recall 0,985, mAP50 0,477 dan mAP50-95 0,426. Precision ini belum cukup untuk mengaktifkan prediksi resin otomatis; model tetap tidak dipasang ke aplikasi. Pipeline tetap mengembalikan `modelUnavailable` saat model/runtime belum siap, sehingga tidak menghasilkan prediksi palsu.
 
-`YoloDetector` dan `OcrEngine` adalah kontrak adapter yang perlu diimplementasikan setelah aset dan spesifikasi tersedia. Adapter wajib melaporkan readiness dan versi model. Detail minimum yang diperlukan: format dan lisensi bobot, input size, tensor layout, urutan channel, normalisasi, output tensor, label map, NMS, quantization, serta model OCR lokal. Tanpa data itu, runtime spesifik belum bisa dipilih atau divalidasi dengan benar.
-
-Pipeline menerima file dan mengembalikan status `detected`, `needsReview`, `notDetected`, `modelUnavailable`, `failed`, atau `invalidImage`. Status, bukti OCR, confidence komponen, versi model, dan hasil mentah tersimpan pada record lokal untuk audit. Confidence hanya dicatat bila adapter menyediakannya; tidak dihitung sebagai probabilitas terkalibrasi.
+Langkah integrasi berikutnya adalah memperbaiki false positive dengan anotasi yang lebih lengkap dan hard negatives yang beragam, mengukur precision/recall pada threshold operasi dari validation set, lalu memverifikasi tensor ONNX dan benchmark offline di Android. Setelah kualitas memadai, detector adapter harus memetakan bounding box ke koordinat ternormalisasi dan mengirim ROI ke OCR; hasil ambigu harus meminta review.

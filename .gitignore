@@ -46,3 +46,11 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Downloaded/restricted ML training data and generated run artifacts
+/ml/data/
+/ml/recycling-symbols.zip
+/ml/runs/
+/ml/ultralytics_cache/
+/runs/
+/yolo11n.pt

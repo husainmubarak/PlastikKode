@@ -62,9 +62,10 @@ class RicInferencePipeline implements DetectionEngine {
       }
       if (observations.any(
         (result) =>
-            !result.confidence.isFinite ||
-            result.confidence < 0 ||
-            result.confidence > 1,
+            result.confidence != null &&
+            (!result.confidence!.isFinite ||
+                result.confidence! < 0 ||
+                result.confidence! > 1),
       )) {
         return InferenceResult(
           status: InferenceStatus.failed,
@@ -76,11 +77,13 @@ class RicInferencePipeline implements DetectionEngine {
           .map((result) => result.rawText.trim())
           .where((text) => text.isNotEmpty)
           .join(' | ');
-      final confidence = observations.isEmpty
+      final confidences = observations
+          .map((item) => item.confidence)
+          .whereType<double>()
+          .toList();
+      final confidence = confidences.isEmpty
           ? null
-          : observations
-                .map((item) => item.confidence)
-                .reduce((a, b) => a < b ? a : b);
+          : confidences.reduce((a, b) => a < b ? a : b);
       return decision.decide(
         detections: detections,
         ocr: resolver.resolve(rawText),

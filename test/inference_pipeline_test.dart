@@ -41,6 +41,20 @@ void main() {
     expect(result.finalConfidence, .81);
   });
 
+  test('missing native OCR confidence never promotes a result to detected', () {
+    final result = decision.decide(
+      detections: const [
+        YoloDetection(label: 'ric_logo', confidence: .95, bounds: box),
+      ],
+      ocr: resolver.resolve('PP 5'),
+      ocrConfidence: null,
+      modelVersion: 'test',
+    );
+    expect(result.status, InferenceStatus.needsReview);
+    expect(result.resinCode, 5);
+    expect(result.finalConfidence, isNull);
+  });
+
   test('conflict, low confidence, multiple regions, and unreadable text require review', () {
     final conflict = decision.decide(
       detections: const [
