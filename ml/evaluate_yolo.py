@@ -90,6 +90,7 @@ def evaluate(
         f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
         report.append({"threshold": threshold, **values, "precision": precision, "recall": recall, "f1": f1})
     audit["false_positives"] = sorted(audit["false_positives"], key=lambda item: float(item["confidence"]), reverse=True)[:100]
+    audit["false_negatives"] = audit["false_negatives"][:100]
     return report, audit
 
 

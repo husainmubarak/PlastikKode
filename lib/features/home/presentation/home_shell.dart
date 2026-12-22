@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../app/app_config.dart';
 import '../../../shared/widgets/ric_illustration.dart';
 import '../../detection/domain/detection_repository.dart';
+import '../../detection/domain/inference_availability.dart';
 import '../../detection/domain/detection_record.dart';
 import '../../detection/presentation/detection_page.dart';
 import '../../history/presentation/history_page.dart';
@@ -14,10 +15,12 @@ class HomeShell extends StatefulWidget {
   const HomeShell({
     super.key,
     this.detectionRepository,
+    this.detectionEngine,
     this.resinCatalogRepository,
     this.startupError,
   });
   final DetectionRepository? detectionRepository;
+  final DetectionEngine? detectionEngine;
   final ResinCatalogRepository? resinCatalogRepository;
   final String? startupError;
   @override
@@ -47,7 +50,10 @@ class _HomeShellState extends State<HomeShell> {
             onDetect: () => _selectTab(1),
             startupError: widget.startupError,
           ),
-          DetectionPage(detectionRepository: widget.detectionRepository),
+          DetectionPage(
+            detectionRepository: widget.detectionRepository,
+            detectionEngine: widget.detectionEngine,
+          ),
           HistoryPage(key: _historyKey, repository: widget.detectionRepository),
           StatisticsPage(
             key: _statisticsKey,

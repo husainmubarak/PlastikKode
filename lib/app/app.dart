@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../features/home/presentation/home_shell.dart';
 import '../features/onboarding/presentation/onboarding_page.dart';
 import '../features/detection/domain/detection_repository.dart';
+import '../features/detection/domain/inference_availability.dart';
 import 'app_config.dart';
 import 'app_theme.dart';
 
@@ -10,10 +11,12 @@ class PlastikKodeApp extends StatefulWidget {
   const PlastikKodeApp({
     super.key,
     this.detectionRepository,
+    this.detectionEngine,
     this.resinCatalogRepository,
     this.startupError,
   });
   final DetectionRepository? detectionRepository;
+  final DetectionEngine? detectionEngine;
   final ResinCatalogRepository? resinCatalogRepository;
   final String? startupError;
   @override
@@ -30,6 +33,7 @@ class _PlastikKodeAppState extends State<PlastikKodeApp> {
     home: _started
         ? HomeShell(
             detectionRepository: widget.detectionRepository,
+            detectionEngine: widget.detectionEngine,
             resinCatalogRepository: widget.resinCatalogRepository,
             startupError: widget.startupError,
           )

@@ -214,7 +214,9 @@ class _DetectionPageState extends State<DetectionPage> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Model deteksi belum tersedia. Foto dapat dipilih dan ditinjau, tetapi PlastikKode belum dapat mengenali resin secara otomatis.',
+                    _detectionEngine.availability == InferenceAvailability.ready
+                        ? 'YOLO dan OCR berjalan offline. Detektor masih eksperimental; periksa hasil sebelum menyimpan identifikasi resin.'
+                        : 'Model deteksi belum tersedia. Foto dapat dipilih dan ditinjau, tetapi PlastikKode belum dapat mengenali resin secara otomatis.',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),

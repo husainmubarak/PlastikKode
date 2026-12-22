@@ -14,9 +14,9 @@ The current prototype was trained from the University of Bologna **Recycling Sym
 - The same fixed-threshold evaluator selected 0.8 on validation (66 TP, 16 FP, 2 FN; precision 0.805, recall 0.971, F1 0.880). The large validation-to-test gap shows that the validation set does not represent held-out symbol/session diversity well enough.
 - Earlier threshold-agnostic Ultralytics test metrics: precision 0.327, recall 0.985, mAP50 0.477, mAP50-95 0.426.
 - Result JSON: `model_evaluation.json`, including top false-positive and false-negative examples.
-- Checkpoints and ONNX export are under the ignored `runs/` directory.
+- Training checkpoints and the source ONNX export are under the ignored `runs/` directory. The exported ONNX used by Flutter is bundled at `assets/models/ric_yolo11n.onnx`.
 
-The high recall with low precision means this checkpoint still produces too many false positives for automatic resin identification. Sample errors include paper (`PAP20`) and iron (`FE40`) recycling marks, with predictions spanning much of the frame. Do not enable it in the app yet. The dedicated `Negative` folder only contains held-out test object IDs, so those images were deliberately not moved into training. New representative paper/metal and packaging-symbol negatives are required. It is a real detector candidate, not a resin-code classifier: OCR must read the number/text within a detected RIC region, and the app must abstain when the evidence is ambiguous.
+The high recall with low precision means this checkpoint still produces too many false positives for automatic resin identification. Sample errors include paper (`PAP20`) and iron (`FE40`) recycling marks, with predictions spanning much of the frame. The app now loads it as an experimental detector and requires manual confirmation even when OCR agrees. The dedicated `Negative` folder only contains held-out test object IDs, so those images were deliberately not moved into training. New representative paper/metal and packaging-symbol negatives are required. It is a real detector candidate, not a resin-code classifier: OCR must read the number/text within a detected RIC region, and ambiguous evidence must require review.
 
 ### Reproduce
 

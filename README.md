@@ -1,10 +1,12 @@
-﻿# PlastikKode
+# PlastikKode
 
-Aplikasi Flutter offline-first untuk membantu pengguna membaca Resin Identification Code pada kemasan plastik. UI, kamera/galeri, SQLite, riwayat, statistik, preprocessing, keputusan hasil, dan adapter OCR Android on-device tersedia. Aplikasi tidak mengarang hasil jika YOLO belum terpasang.
+Aplikasi Flutter offline-first untuk membaca Resin Identification Code (RIC) pada kemasan plastik. Aplikasi mencakup UI kamera/galeri, SQLite, riwayat, statistik, YOLO11n ONNX, OCR Latin on-device di Android, dan konfirmasi manual.
 
-Status model dan langkah pengembangan/training tercatat di [docs/model_integration.md](docs/model_integration.md) dan [ml/README.md](ml/README.md). YOLO belum tersedia karena dataset export dan hasil evaluasinya belum ada di repository; deteksi AI tetap unavailable sampai detector dengan weight tervalidasi terpasang.
+Model YOLO mendeteksi area simbol RIC generik, lalu OCR membaca kode resinnya. Hasil held-out model masih memiliki false positive tinggi, jadi kandidat hasil AI selalu meminta pemeriksaan/konfirmasi dan tidak disimpan sebagai identifikasi terkonfirmasi otomatis. Model turunan memakai dataset CC BY-NC 4.0; model dan build yang memuatnya hanya untuk penggunaan nonkomersial tanpa hak terpisah.
 
-## Menjalankan dan validasi
+Detail tensor, metrik, dan batasan ada di [docs/model_integration.md](docs/model_integration.md), [ml/README.md](ml/README.md), serta [hasil evaluasi](ml/model_evaluation.json).
+
+## Menjalankan dan memvalidasi
 
 ```sh
 flutter pub get
@@ -12,6 +14,7 @@ flutter run
 dart format lib test
 flutter analyze
 flutter test
+flutter build apk --debug
 ```
 
-Training YOLO membutuhkan Python, dataset RIC berlisensi dengan split test independen, dan mengikuti instruksi pada `ml/README.md`.
+Adapter ONNX saat ini hanya diaktifkan di Android. iOS memerlukan target Xcode dan resource Latin ML Kit sebelum OCR dapat dinyatakan siap.

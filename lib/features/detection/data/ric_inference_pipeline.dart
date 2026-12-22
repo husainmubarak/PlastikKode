@@ -16,6 +16,7 @@ class RicInferencePipeline implements DetectionEngine {
     required this.ocr,
     this.resolver = const DefaultResinCodeResolver(),
     this.decision = const InferenceDecision(),
+    this.requireManualConfirmation = false,
   });
 
   final ImagePreprocessor preprocessor;
@@ -24,6 +25,7 @@ class RicInferencePipeline implements DetectionEngine {
   final OcrEngine ocr;
   final ResinCodeResolver resolver;
   final InferenceDecision decision;
+  final bool requireManualConfirmation;
 
   @override
   InferenceAvailability get availability => detector.isReady && ocr.isReady
@@ -84,12 +86,25 @@ class RicInferencePipeline implements DetectionEngine {
       final confidence = confidences.isEmpty
           ? null
           : confidences.reduce((a, b) => a < b ? a : b);
-      return decision.decide(
+      final result = decision.decide(
         detections: detections,
         ocr: resolver.resolve(rawText),
         ocrConfidence: confidence,
         modelVersion: version,
       );
+      if (requireManualConfirmation &&
+          result.status == InferenceStatus.detected) {
+        return InferenceResult(
+          status: InferenceStatus.needsReview,
+          resinCode: result.resinCode,
+          rawOcrText: result.rawOcrText,
+          yoloConfidence: result.yoloConfidence,
+          ocrConfidence: result.ocrConfidence,
+          modelVersion: result.modelVersion,
+          message: 'Kandidat kode terdeteksi. Konfirmasi manual diperlukan untuk model eksperimental.',
+        );
+      }
+      return result;
     } on ImagePreprocessingException catch (error) {
       return InferenceResult(
         status: InferenceStatus.invalidImage,

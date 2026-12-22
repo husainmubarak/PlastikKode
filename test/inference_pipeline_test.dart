@@ -3,9 +3,11 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:plastikkode/features/detection/data/image_preprocessor.dart';
+import 'package:plastikkode/features/detection/data/ric_inference_pipeline.dart';
 import 'package:plastikkode/features/detection/domain/inference/inference_decision.dart';
 import 'package:plastikkode/features/detection/domain/inference/inference_models.dart';
 import 'package:plastikkode/features/detection/domain/inference/inference_result.dart';
+import 'package:plastikkode/features/detection/domain/inference/model_interfaces.dart';
 import 'package:plastikkode/features/detection/domain/inference/resin_code_resolver.dart';
 
 void main() {
@@ -39,6 +41,32 @@ void main() {
     expect(result.status, InferenceStatus.detected);
     expect(result.resinCode, 1);
     expect(result.finalConfidence, .81);
+  });
+
+  test('experimental integrated model keeps even matching YOLO and OCR as a review candidate', () async {
+    final directory = await Directory.systemTemp.createTemp(
+      'plastikkode_review_',
+    );
+    addTearDown(() => directory.delete(recursive: true));
+    final path = '${directory.path}${Platform.pathSeparator}input.png';
+    await File(path)
+        .writeAsBytes(img.encodePng(img.Image(width: 80, height: 80)));
+    final pipeline = RicInferencePipeline(
+      preprocessor: const ImagePreprocessor(),
+      roiExtractor: const RoiExtractor(),
+      detector: _FixedDetector(),
+      ocr: _FixedOcr(),
+      requireManualConfirmation: true,
+      decision: const InferenceDecision(
+        thresholds: InferenceThresholds(minimumYolo: .8, minimumOcr: .6),
+      ),
+    );
+
+    final result = await pipeline.infer(File(path));
+
+    expect(result.status, InferenceStatus.needsReview);
+    expect(result.resinCode, 1);
+    expect(result.message, contains('Konfirmasi manual'));
   });
 
   test('missing native OCR confidence never promotes a result to detected', () {
@@ -130,4 +158,29 @@ void main() {
     expect(crop.width, inInclusiveRange(24, 25));
     expect(crop.height, 24);
   });
+}
+
+class _FixedDetector implements YoloDetector {
+  @override
+  bool get isReady => true;
+  @override
+  String get modelVersion => 'test-yolo';
+  @override
+  Future<List<YoloDetection>> detect(PreparedImage image) async => const [
+    YoloDetection(
+      label: 'ric_logo',
+      confidence: .9,
+      bounds: NormalizedRect(left: .2, top: .2, right: .8, bottom: .8),
+    ),
+  ];
+}
+
+class _FixedOcr implements OcrEngine {
+  @override
+  bool get isReady => true;
+  @override
+  String get modelVersion => 'test-ocr';
+  @override
+  Future<OcrObservation> recognize(PreparedImage image) async =>
+      const OcrObservation(rawText: 'PET 1', confidence: .9);
 }
