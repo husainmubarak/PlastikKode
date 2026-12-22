@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/app_config.dart';
-import '../../../shared/widgets/ric_illustration.dart';
+import '../../../shared/widgets/recycling_drop_illustration.dart';
 
 class OnboardingPage extends StatelessWidget {
   const OnboardingPage({super.key, required this.onStart});
@@ -16,7 +16,15 @@ class OnboardingPage extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.eco_rounded, color: AppColors.primary),
+                const CircleAvatar(
+                  radius: 22,
+                  backgroundColor: AppColors.mint,
+                  child: Icon(
+                    Icons.recycling_rounded,
+                    color: AppColors.primary,
+                    size: 25,
+                  ),
+                ),
                 const SizedBox(width: 8),
                 Text(
                   AppConfig.appName,
@@ -46,17 +54,17 @@ class OnboardingPage extends StatelessWidget {
                   ),
                   borderRadius: BorderRadius.circular(32),
                 ),
-                child: const Center(child: RicIllustration()),
+                child: const Center(child: RecyclingDropIllustration()),
               ),
             ),
             const SizedBox(height: 28),
             Text(
-              'Kenali jenis plastik,\nlebih mudah.',
+              'Jangan Asal Buang Plastikmu.',
               style: Theme.of(context).textTheme.headlineMedium,
             ),
             const SizedBox(height: 12),
             Text(
-              'Pindai kode resin pada kemasan dan pahami jenis materialnya. Informasi yang jelas untuk pilihan sehari-hari yang lebih bijak.',
+              'Cek kode resin di balik kemasan dan temukan cara daur ulang yang tepat demi lingkungan yang lebih bersih.',
               style: Theme.of(context).textTheme.bodyLarge
                   ?.copyWith(color: AppColors.secondary),
             ),
@@ -66,7 +74,7 @@ class OnboardingPage extends StatelessWidget {
               child: const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('Mulai jelajahi'),
+                  Text('Baca Panduan'),
                   SizedBox(width: 10),
                   Icon(Icons.arrow_forward_rounded, size: 20),
                 ],

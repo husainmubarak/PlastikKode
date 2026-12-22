@@ -14,8 +14,16 @@ void main() {
 
   testWidgets('onboarding enters home without fake AI results', (tester) async {
     await tester.pumpWidget(const PlastikKodeApp());
-    expect(find.text('Kenali jenis plastik,\nlebih mudah.'), findsOneWidget);
-    await tester.tap(find.text('Mulai jelajahi'));
+    expect(find.text('Jangan Asal Buang Plastikmu.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('recycling-drop-hand')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(CircleAvatar),
+        matching: find.byIcon(Icons.recycling_rounded),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Baca Panduan'));
     await tester.pumpAndSettle();
     expect(find.text('Halo, Pengguna.'), findsOneWidget);
     expect(find.text('PlastikKode'), findsOneWidget);
@@ -91,8 +99,8 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 250));
-    final movingBottle = find.byKey(const ValueKey('banner-plastic-bottle'));
-    final movingHand = find.byKey(const ValueKey('banner-putting-hand'));
+    final movingBottle = find.byKey(const ValueKey('recycling-drop-bottle'));
+    final movingHand = find.byKey(const ValueKey('recycling-drop-hand'));
     final initialBottleTop = tester.getTopLeft(movingBottle).dy;
     final initialHandTop = tester.getTopLeft(movingHand).dy;
     await tester.pump(const Duration(milliseconds: 350));
