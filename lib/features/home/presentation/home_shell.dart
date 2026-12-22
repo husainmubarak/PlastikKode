@@ -1,4 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../app/app_config.dart';
 import '../../../shared/widgets/ric_illustration.dart';
@@ -12,6 +18,72 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
   final List<_ScanRecord> _scans = [];
+  String _profileName = 'Pengguna';
+  String _profileLocation = '';
+  String? _profilePhotoPath;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    final preferences = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _profileName = preferences.getString('profile_name') ?? 'Pengguna';
+      _profileLocation = preferences.getString('profile_location') ?? '';
+      _profilePhotoPath = preferences.getString('profile_photo_path');
+    });
+  }
+
+  Future<void> _saveProfile({
+    required String name,
+    required String location,
+    required String? photoPath,
+  }) async {
+    final preferences = await SharedPreferences.getInstance();
+    final nameSaved = await preferences.setString('profile_name', name);
+    final locationSaved = await preferences.setString(
+      'profile_location',
+      location,
+    );
+    if (photoPath == null) {
+      if (preferences.containsKey('profile_photo_path')) {
+        final photoRemoved = await preferences.remove('profile_photo_path');
+        if (!photoRemoved) {
+          throw StateError('Profile photo path was not cleared.');
+        }
+      }
+    } else {
+      final photoSaved = await preferences.setString(
+        'profile_photo_path',
+        photoPath,
+      );
+      if (!photoSaved) throw StateError('Profile photo path was not saved.');
+    }
+    if (!nameSaved || !locationSaved) {
+      throw StateError('Profile details were not saved.');
+    }
+    if (!mounted) return;
+    setState(() {
+      _profileName = name;
+      _profileLocation = location;
+      _profilePhotoPath = photoPath;
+    });
+  }
+
+  Future<void> _openProfile() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => _ProfilePage(
+        name: _profileName,
+        location: _profileLocation,
+        photoPath: _profilePhotoPath,
+        onSave: _saveProfile,
+      ),
+    ),
+  );
 
   void _recordScan(String material) {
     setState(() {
@@ -29,7 +101,12 @@ class _HomeShellState extends State<HomeShell> {
       child: IndexedStack(
         index: _index,
         children: [
-          _HomePage(onStartDetection: () => setState(() => _index = 1)),
+          _HomePage(
+            name: _profileName,
+            photoPath: _profilePhotoPath,
+            onProfileTap: _openProfile,
+            onStartDetection: () => setState(() => _index = 1),
+          ),
           _DetectionPage(onDetectionResult: _recordScan),
           _HistoryPage(
             scans: _scans,
@@ -69,7 +146,16 @@ class _HomeShellState extends State<HomeShell> {
 }
 
 class _HomePage extends StatelessWidget {
-  const _HomePage({required this.onStartDetection});
+  const _HomePage({
+    required this.name,
+    required this.photoPath,
+    required this.onProfileTap,
+    required this.onStartDetection,
+  });
+
+  final String name;
+  final String? photoPath;
+  final VoidCallback onProfileTap;
   final VoidCallback onStartDetection;
 
   @override
@@ -78,23 +164,54 @@ class _HomePage extends StatelessWidget {
     children: [
       Row(
         children: [
+          const CircleAvatar(
+            radius: 22,
+            backgroundColor: AppColors.mint,
+            child: Icon(
+              Icons.recycling_rounded,
+              color: AppColors.primary,
+              size: 25,
+            ),
+          ),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Halo!', style: Theme.of(context).textTheme.headlineSmall),
                 Text(
-                  'Siap mengenal kode resin?',
+                  'PlastikKode',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                Text(
+                  'Halo, $name.',
                   style: Theme.of(context).textTheme.bodyMedium
                       ?.copyWith(color: AppColors.secondary),
                 ),
               ],
             ),
           ),
-          IconButton.filledTonal(
-            onPressed: () {},
-            tooltip: 'Pengaturan',
-            icon: const Icon(Icons.tune_rounded),
+          IconButton(
+            onPressed: onProfileTap,
+            tooltip: 'Profil',
+            padding: EdgeInsets.zero,
+            icon: CircleAvatar(
+              radius: 23,
+              backgroundColor: AppColors.mint,
+              child: photoPath == null
+                  ? const Icon(Icons.person_rounded, color: AppColors.primary)
+                  : ClipOval(
+                      child: Image.file(
+                        File(photoPath!),
+                        width: 46,
+                        height: 46,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const Icon(
+                          Icons.person_rounded,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+            ),
           ),
         ],
       ),
@@ -654,4 +771,194 @@ String _formatDateTime(DateTime value) {
       '${value.hour.toString().padLeft(2, '0')}:'
       '${value.minute.toString().padLeft(2, '0')}';
   return '$date • $time';
+}
+
+typedef _SaveProfile = Future<void> Function({
+  required String name,
+  required String location,
+  required String? photoPath,
+});
+
+class _ProfilePage extends StatefulWidget {
+  const _ProfilePage({
+    required this.name,
+    required this.location,
+    required this.photoPath,
+    required this.onSave,
+  });
+
+  final String name;
+  final String location;
+  final String? photoPath;
+  final _SaveProfile onSave;
+
+  @override
+  State<_ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<_ProfilePage> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _locationController;
+  late String? _photoPath;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.name);
+    _locationController = TextEditingController(text: widget.location);
+    _photoPath = widget.photoPath;
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _locationController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _selectPhoto() async {
+    try {
+      final selected = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+        maxWidth: 1200,
+      );
+      if (selected == null || !mounted) return;
+
+      final supportDirectory = await getApplicationSupportDirectory();
+      final profileDirectory = Directory(
+        '${supportDirectory.path}${Platform.pathSeparator}profile',
+      );
+      await profileDirectory.create(recursive: true);
+      final extension = selected.path.split('.').last.toLowerCase();
+      final destination = File(
+        '${profileDirectory.path}${Platform.pathSeparator}'
+        'avatar-${DateTime.now().microsecondsSinceEpoch}.$extension',
+      );
+      await File(selected.path).copy(destination.path);
+      if (mounted) setState(() => _photoPath = destination.path);
+    } on PlatformException {
+      if (mounted) _showMessage('Foto tidak dapat dibuka. Coba lagi.');
+    } on FileSystemException {
+      if (mounted) _showMessage('Foto profil tidak dapat disimpan.');
+    }
+  }
+
+  Future<void> _save() async {
+    final name = _nameController.text.trim();
+    if (name.isEmpty) {
+      _showMessage('Nama tidak boleh kosong.');
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await widget.onSave(
+        name: name,
+        location: _locationController.text.trim(),
+        photoPath: _photoPath,
+      );
+      if (mounted) Navigator.of(context).pop();
+    } on StateError {
+      if (mounted) {
+        setState(() => _saving = false);
+        _showMessage('Profil gagal disimpan. Coba lagi.');
+      }
+    } on Exception {
+      if (mounted) {
+        setState(() => _saving = false);
+        _showMessage('Profil gagal disimpan. Coba lagi.');
+      }
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Profil')),
+    body: ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        Center(
+          child: Column(
+            children: [
+              InkWell(
+                onTap: _selectPhoto,
+                customBorder: const CircleBorder(),
+                child: CircleAvatar(
+                  radius: 54,
+                  backgroundColor: AppColors.mint,
+                  child: _photoPath == null
+                      ? const Icon(
+                          Icons.person_rounded,
+                          size: 52,
+                          color: AppColors.primary,
+                        )
+                      : ClipOval(
+                          child: Image.file(
+                            File(_photoPath!),
+                            width: 108,
+                            height: 108,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const Icon(
+                              Icons.person_rounded,
+                              size: 52,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _selectPhoto,
+                icon: const Icon(Icons.photo_camera_outlined),
+                label: const Text('Ubah foto profil'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _nameController,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'Nama',
+            prefixIcon: Icon(Icons.person_outline_rounded),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 14),
+        const TextField(
+          readOnly: true,
+          decoration: InputDecoration(
+            labelText: 'Email',
+            hintText: 'Belum terhubung ke akun',
+            prefixIcon: Icon(Icons.lock_outline_rounded),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _locationController,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'Lokasi',
+            hintText: 'Contoh: Bandung',
+            prefixIcon: Icon(Icons.location_on_outlined),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 22),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: Text(_saving ? 'Menyimpan…' : 'Simpan profil'),
+        ),
+      ],
+    ),
+  );
 }
