@@ -20,7 +20,11 @@ class SqliteDetectionRepository implements DetectionRepository {
   }
 
   @override
-  Future<void> confirmManually(String id, ResinType resin) async {
+  Future<void> confirmManually(
+    String id,
+    ResinType resin, {
+    required bool corrected,
+  }) async {
     final rows = await _db.query(
       'detection_records',
       where: 'id = ? AND deleted_at IS NULL',
@@ -30,8 +34,12 @@ class SqliteDetectionRepository implements DetectionRepository {
     if (rows.isEmpty) {
       throw StateError('Detection record was not found or has been deleted.');
     }
-    final record = DetectionRecord.fromMap(rows.first)
-        .manuallyConfirmed(resin.code, resin.abbreviation, resin.materialName);
+    final record = DetectionRecord.fromMap(rows.first).manuallyConfirmed(
+      resin.code,
+      resin.abbreviation,
+      resin.materialName,
+      corrected: corrected,
+    );
     final updated = await _db.update(
       'detection_records',
       record.toMap(),

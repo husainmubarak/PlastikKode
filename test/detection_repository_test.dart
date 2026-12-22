@@ -46,7 +46,7 @@ void main() {
     expect(await detections.getRecords(), hasLength(1));
 
     final hdpe = await catalog.getByCode(2);
-    await detections.confirmManually(saved.id, hdpe!);
+    await detections.confirmManually(saved.id, hdpe!, corrected: false);
     final confirmed = await detections.getById(saved.id);
     expect(confirmed?.resinCode, 2);
     expect(confirmed?.reviewStatus, ReviewStatus.confirmed);
@@ -79,7 +79,11 @@ void main() {
       );
       await detections.save(dayOne);
       await detections.save(dayTwo);
-      await detections.confirmManually(dayOne.id, resinCatalog[0]);
+      await detections.confirmManually(
+        dayOne.id,
+        resinCatalog[0],
+        corrected: false,
+      );
 
       var stats = await detections.getStatistics(
         from: DateTime.utc(2026, 12, 20),

@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app/app_config.dart';
+import '../domain/inference_availability.dart';
 import '../domain/detection_repository.dart';
+import '../domain/inference/inference_result.dart';
 import '../domain/image_source_service.dart';
 import 'camera_capture_page.dart';
 import 'detection_result_page.dart';
@@ -14,9 +16,11 @@ class DetectionPage extends StatefulWidget {
     super.key,
     this.imageSourceService,
     this.detectionRepository,
+    this.detectionEngine,
   });
   final ImageSourceService? imageSourceService;
   final DetectionRepository? detectionRepository;
+  final DetectionEngine? detectionEngine;
 
   @override
   State<DetectionPage> createState() => _DetectionPageState();
@@ -25,6 +29,8 @@ class DetectionPage extends StatefulWidget {
 class _DetectionPageState extends State<DetectionPage> {
   late final ImageSourceService _imageSource =
       widget.imageSourceService ?? PlatformImageSourceService();
+  late final DetectionEngine _detectionEngine =
+      widget.detectionEngine ?? const UnavailableDetectionEngine();
   bool _loading = false;
 
   Future<void> _choose(CaptureSource source) async {
@@ -40,7 +46,6 @@ class _DetectionPageState extends State<DetectionPage> {
         _message('File foto kosong atau formatnya tidak didukung.');
         return;
       }
-      setState(() => _loading = false);
       await _showResult(file, source);
     } on PlatformException catch (error) {
       if (mounted) {
@@ -68,27 +73,34 @@ class _DetectionPageState extends State<DetectionPage> {
     }
   }
 
-  Future<void> _showResult(File file, CaptureSource source) =>
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => DetectionResultPage(
-            imageFile: file,
-            source: source,
-            repository: widget.detectionRepository,
-          ),
-        ),
+  Future<void> _showResult(File file, CaptureSource source) async {
+    setState(() => _loading = true);
+    InferenceResult inference;
+    try {
+      inference = await _detectionEngine.infer(file);
+    } catch (_) {
+      inference = const InferenceResult(
+        status: InferenceStatus.failed,
+        message: 'Pipeline inferensi gagal. Coba lagi.',
       );
+    }
+    if (!mounted) return;
+    setState(() => _loading = false);
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DetectionResultPage(
+          imageFile: file,
+          source: source,
+          repository: widget.detectionRepository,
+          inference: inference,
+        ),
+      ),
+    );
+  }
 
   Future<bool> _validateImage(File file) async {
     final extension = file.path.split('.').last.toLowerCase();
-    if (!const {
-      'jpg',
-      'jpeg',
-      'png',
-      'webp',
-      'heic',
-      'heif',
-    }.contains(extension)) {
+    if (!const {'jpg', 'jpeg', 'png', 'webp'}.contains(extension)) {
       return false;
     }
     return file.existsSync() && file.lengthSync() > 0;

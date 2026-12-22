@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
@@ -8,16 +9,19 @@ import '../domain/detection_repository.dart';
 import '../domain/image_source_service.dart';
 import '../../resin_catalog/domain/resin_type.dart';
 import '../data/local_image_storage.dart';
+import '../domain/inference/inference_result.dart';
 
 class DetectionResultPage extends StatefulWidget {
   const DetectionResultPage({
     super.key,
     required this.imageFile,
     required this.source,
+    required this.inference,
     this.repository,
   });
   final File imageFile;
   final CaptureSource source;
+  final InferenceResult inference;
   final DetectionRepository? repository;
 
   @override
@@ -43,13 +47,35 @@ class _DetectionResultPageState extends State<DetectionResultPage> {
       _saving = false;
       return;
     }
+    final result = widget.inference;
+    final resin = result.resinCode == null
+        ? null
+        : resinCatalog
+              .where((item) => item.code == result.resinCode)
+              .firstOrNull;
     final record = DetectionRecord(
+      resinCode: resin?.code,
+      resinLabel: resin?.abbreviation,
+      resinName: resin?.materialName,
+      rawOcrText: result.rawOcrText,
+      yoloConfidence: result.yoloConfidence,
+      ocrConfidence: result.ocrConfidence,
+      finalConfidence: result.finalConfidence,
       imageLocalPath: widget.imageFile.path,
       source: widget.source == CaptureSource.camera
           ? DetectionSource.camera
           : DetectionSource.gallery,
-      reviewStatus: ReviewStatus.notDetected,
-      originalModelResult: 'model_missing',
+      reviewStatus: result.reviewStatus ?? ReviewStatus.notDetected,
+      modelVersion: result.modelVersion,
+      originalModelResult: jsonEncode({
+        'status': result.status.name,
+        'resin_code': result.resinCode,
+        'raw_ocr_text': result.rawOcrText,
+        'yolo_confidence': result.yoloConfidence,
+        'ocr_confidence': result.ocrConfidence,
+        'final_confidence': result.finalConfidence,
+        'message': result.message,
+      }),
     );
     try {
       final stored = await const LocalImageStorage().preserve(widget.imageFile);
@@ -60,6 +86,14 @@ class _DetectionResultPageState extends State<DetectionResultPage> {
           imageLocalPath: stored.path,
           source: record.source,
           reviewStatus: record.reviewStatus,
+          resinCode: record.resinCode,
+          resinLabel: record.resinLabel,
+          resinName: record.resinName,
+          rawOcrText: record.rawOcrText,
+          yoloConfidence: record.yoloConfidence,
+          ocrConfidence: record.ocrConfidence,
+          finalConfidence: record.finalConfidence,
+          modelVersion: record.modelVersion,
           originalModelResult: record.originalModelResult,
           capturedAt: record.capturedAt,
           createdAt: record.createdAt,
@@ -136,6 +170,9 @@ class _DetectionResultPageState extends State<DetectionResultPage> {
           await repository.confirmManually(
             recordId,
             resinCatalog[selected - 1],
+            corrected:
+                widget.inference.status == InferenceStatus.detected ||
+                widget.inference.status == InferenceStatus.needsReview,
           );
         } catch (_) {
           if (mounted) {
@@ -201,14 +238,14 @@ class _DetectionResultPageState extends State<DetectionResultPage> {
                     children: [
                       Text(
                         manual == null
-                            ? 'Kode belum dapat dikenali'
+                            ? _statusTitle(widget.inference.status)
                             : 'Pilihan manual: kode $manual',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 5),
                       Text(
                         manual == null
-                            ? 'Model YOLO dan OCR belum terpasang. Belum ada hasil deteksi AI untuk foto ini.'
+                            ? _statusMessage(widget.inference)
                             : '${resinCatalog[manual - 1].abbreviation} · ${resinCatalog[manual - 1].materialName}. Pilihan ini berasal dari konfirmasi kamu.',
                         style: Theme.of(context).textTheme.bodyMedium
                             ?.copyWith(color: AppColors.secondary),
@@ -237,7 +274,21 @@ class _DetectionResultPageState extends State<DetectionResultPage> {
                         ? 'Kamera'
                         : 'Galeri',
                   ),
-                  _DetailRow(label: 'Status model', value: 'Belum tersedia'),
+                  _DetailRow(
+                    label: 'Status model',
+                    value: widget.inference.status.name,
+                  ),
+                  if (widget.inference.rawOcrText?.isNotEmpty == true)
+                    _DetailRow(
+                      label: 'Teks OCR',
+                      value: widget.inference.rawOcrText!,
+                    ),
+                  if (widget.inference.finalConfidence != null)
+                    _DetailRow(
+                      label: 'Keyakinan gabungan',
+                      value:
+                          '${(widget.inference.finalConfidence! * 100).round()}%',
+                    ),
                   if (widget.repository != null)
                     _DetailRow(
                       label: 'Penyimpanan',
@@ -276,6 +327,41 @@ class _DetectionResultPageState extends State<DetectionResultPage> {
       ),
     );
   }
+}
+
+String _statusTitle(InferenceStatus status) => switch (status) {
+  InferenceStatus.detected => 'Kode terdeteksi',
+  InferenceStatus.needsReview => 'Perlu diperiksa',
+  InferenceStatus.notDetected => 'Kode tidak ditemukan',
+  InferenceStatus.modelUnavailable => 'Model deteksi belum tersedia',
+  InferenceStatus.failed => 'Deteksi gagal',
+  InferenceStatus.invalidImage => 'Foto tidak dapat diproses',
+};
+
+String _statusMessage(InferenceResult result) {
+  final code = result.resinCode;
+  final resin = code == null
+      ? null
+      : resinCatalog.where((item) => item.code == code).firstOrNull;
+  if (resin != null && result.status == InferenceStatus.detected) {
+    return '${resin.abbreviation} · ${resin.materialName}. Hasil berasal dari model pada perangkat.';
+  }
+  if (result.message?.isNotEmpty == true) return result.message!;
+  return switch (result.status) {
+    InferenceStatus.detected =>
+      'Model memberi hasil tanpa kode resin yang valid.',
+    InferenceStatus.needsReview =>
+      resin == null
+          ? 'Hasil model belum cukup konsisten. Periksa kode secara manual.'
+          : 'Kandidat ${resin.abbreviation} perlu diperiksa sebelum dikonfirmasi.',
+    InferenceStatus.notDetected =>
+      'Tidak ada kode resin yang terbaca pada foto.',
+    InferenceStatus.modelUnavailable =>
+      'Model YOLO dan OCR belum tersedia pada perangkat.',
+    InferenceStatus.failed => 'Terjadi masalah saat memproses foto.',
+    InferenceStatus.invalidImage =>
+      'Format atau isi foto tidak dapat diproses.',
+  };
 }
 
 class _DetailRow extends StatelessWidget {

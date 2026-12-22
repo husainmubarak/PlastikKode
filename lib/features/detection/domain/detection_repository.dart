@@ -33,7 +33,11 @@ class DetectionStatistics {
 
 abstract interface class DetectionRepository {
   Future<void> save(DetectionRecord record);
-  Future<void> confirmManually(String id, ResinType resin);
+  Future<void> confirmManually(
+    String id,
+    ResinType resin, {
+    required bool corrected,
+  });
   Future<List<DetectionRecord>> getRecords({
     DetectionFilter filter = const DetectionFilter(),
   });

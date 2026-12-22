@@ -106,28 +106,32 @@ class DetectionRecord {
         : DateTime.parse(map['deleted_at']! as String).toUtc(),
   );
 
-  DetectionRecord manuallyConfirmed(int code, String label, String name) =>
-      DetectionRecord(
-        id: id,
-        ownerId: ownerId,
-        resinCode: code,
-        resinLabel: label,
-        resinName: name,
-        rawOcrText: rawOcrText,
-        yoloConfidence: yoloConfidence,
-        ocrConfidence: ocrConfidence,
-        finalConfidence: null,
-        reviewStatus: ReviewStatus.confirmed,
-        isManuallyCorrected: false,
-        originalModelResult: originalModelResult,
-        imageLocalPath: imageLocalPath,
-        imageCloudPath: imageCloudPath,
-        source: source,
-        capturedAt: capturedAt,
-        modelVersion: modelVersion,
-        syncStatus: RecordSyncStatus.pending,
-        createdAt: createdAt,
-        updatedAt: DateTime.now().toUtc(),
-        deletedAt: deletedAt,
-      );
+  DetectionRecord manuallyConfirmed(
+    int code,
+    String label,
+    String name, {
+    required bool corrected,
+  }) => DetectionRecord(
+    id: id,
+    ownerId: ownerId,
+    resinCode: code,
+    resinLabel: label,
+    resinName: name,
+    rawOcrText: rawOcrText,
+    yoloConfidence: yoloConfidence,
+    ocrConfidence: ocrConfidence,
+    finalConfidence: null,
+    reviewStatus: ReviewStatus.confirmed,
+    isManuallyCorrected: corrected,
+    originalModelResult: originalModelResult,
+    imageLocalPath: imageLocalPath,
+    imageCloudPath: imageCloudPath,
+    source: source,
+    capturedAt: capturedAt,
+    modelVersion: modelVersion,
+    syncStatus: RecordSyncStatus.pending,
+    createdAt: createdAt,
+    updatedAt: DateTime.now().toUtc(),
+    deletedAt: deletedAt,
+  );
 }

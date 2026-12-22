@@ -1,0 +1,104 @@
+import 'dart:io';
+
+import '../domain/inference_availability.dart';
+import '../domain/inference/inference_decision.dart';
+import '../domain/inference/inference_models.dart';
+import '../domain/inference/inference_result.dart';
+import '../domain/inference/model_interfaces.dart';
+import '../domain/inference/resin_code_resolver.dart';
+import 'image_preprocessor.dart';
+
+class RicInferencePipeline implements DetectionEngine {
+  const RicInferencePipeline({
+    required this.preprocessor,
+    required this.roiExtractor,
+    required this.detector,
+    required this.ocr,
+    this.resolver = const DefaultResinCodeResolver(),
+    this.decision = const InferenceDecision(),
+  });
+
+  final ImagePreprocessor preprocessor;
+  final RoiExtractor roiExtractor;
+  final YoloDetector detector;
+  final OcrEngine ocr;
+  final ResinCodeResolver resolver;
+  final InferenceDecision decision;
+
+  @override
+  InferenceAvailability get availability => detector.isReady && ocr.isReady
+      ? InferenceAvailability.ready
+      : InferenceAvailability.modelMissing;
+
+  @override
+  Future<InferenceResult> infer(File image) async {
+    if (availability != InferenceAvailability.ready) {
+      return const InferenceResult(
+        status: InferenceStatus.modelUnavailable,
+        message: 'Model YOLO dan OCR belum tersedia pada build ini.',
+      );
+    }
+    final version = 'yolo:${detector.modelVersion};ocr:${ocr.modelVersion}';
+    try {
+      final prepared = await preprocessor.prepare(image);
+      final detections = await detector.detect(prepared);
+      if (detections.any(
+        (detection) =>
+            !detection.bounds.isValid ||
+            !detection.confidence.isFinite ||
+            detection.confidence < 0 ||
+            detection.confidence > 1,
+      )) {
+        return InferenceResult(
+          status: InferenceStatus.failed,
+          modelVersion: version,
+          message: 'Detector mengembalikan koordinat atau confidence yang tidak valid.',
+        );
+      }
+      final observations = <OcrObservation>[];
+      for (final detection in detections) {
+        final roi = await roiExtractor.extract(prepared, detection.bounds);
+        observations.add(await ocr.recognize(roi));
+      }
+      if (observations.any(
+        (result) =>
+            !result.confidence.isFinite ||
+            result.confidence < 0 ||
+            result.confidence > 1,
+      )) {
+        return InferenceResult(
+          status: InferenceStatus.failed,
+          modelVersion: version,
+          message: 'OCR mengembalikan confidence yang tidak valid.',
+        );
+      }
+      final rawText = observations
+          .map((result) => result.rawText.trim())
+          .where((text) => text.isNotEmpty)
+          .join(' | ');
+      final confidence = observations.isEmpty
+          ? null
+          : observations
+                .map((item) => item.confidence)
+                .reduce((a, b) => a < b ? a : b);
+      return decision.decide(
+        detections: detections,
+        ocr: resolver.resolve(rawText),
+        ocrConfidence: confidence,
+        modelVersion: version,
+      );
+    } on ImagePreprocessingException catch (error) {
+      return InferenceResult(
+        status: InferenceStatus.invalidImage,
+        modelVersion: version,
+        message: error.message,
+      );
+    } catch (_) {
+      return InferenceResult(
+        status: InferenceStatus.failed,
+        modelVersion: version,
+        message: 'Pipeline inferensi gagal. Coba foto lain atau periksa model.',
+      );
+    }
+  }
+}
