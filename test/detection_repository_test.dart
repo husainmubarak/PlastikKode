@@ -21,16 +21,45 @@ void main() {
   tearDown(() => local.close());
 
   DetectionRecord record({
+    String? id,
+    String? ownerId,
     String path = '/private/photo-a.jpg',
     DateTime? capturedAt,
     ReviewStatus status = ReviewStatus.notDetected,
   }) => DetectionRecord(
+    id: id ?? path,
+    ownerId: ownerId,
     imageLocalPath: path,
     source: DetectionSource.gallery,
     reviewStatus: status,
     capturedAt: capturedAt ?? DateTime.utc(2026, 12, 20, 8),
     originalModelResult: 'model_missing',
   );
+
+  test('history and statistics are isolated to the active account', () async {
+    String? activeOwner = 'user-b';
+    final scoped = SqliteDetectionRepository(
+      local.database,
+      activeOwnerId: () => activeOwner,
+    );
+    await scoped.save(record(ownerId: 'user-a'));
+    await scoped.save(
+      record(id: '00000000-0000-4000-8000-000000000002', ownerId: 'user-b'),
+    );
+    await scoped.save(record(id: '00000000-0000-4000-8000-000000000003'));
+
+    expect(
+      (await scoped.getRecords()).map((r) => r.ownerId),
+      containsAll(['user-b', null]),
+    );
+    expect((await scoped.getStatistics()).total, 2);
+    activeOwner = 'user-a';
+    expect(
+      (await scoped.getRecords()).map((r) => r.ownerId),
+      containsAll(['user-a', null]),
+    );
+    expect((await scoped.getStatistics()).total, 2);
+  });
 
   test('seeds all seven resin types as structured local records', () async {
     final resins = await catalog.getAll();

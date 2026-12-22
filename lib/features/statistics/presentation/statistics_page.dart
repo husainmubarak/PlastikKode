@@ -66,6 +66,7 @@ class StatisticsPageState extends State<StatisticsPage> {
           padding: const EdgeInsets.fromLTRB(18, 4, 18, 28),
           children: [
             SegmentedButton<int>(
+              showSelectedIcon: false,
               segments: const [
                 ButtonSegment(value: 7, label: Text('7 hari')),
                 ButtonSegment(value: 30, label: Text('30 hari')),

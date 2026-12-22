@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app/app.dart';
+import 'app/app_config.dart';
 import 'features/detection/data/image_preprocessor.dart';
 import 'features/detection/data/local_database.dart';
 import 'features/detection/data/mobile_ocr_engine.dart';
@@ -12,11 +13,6 @@ import 'features/sync/data/cloud_sync_service.dart';
 import 'features/sync/data/sqlite_sync_store.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
-
-const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-const _supabasePublishableKey = String.fromEnvironment(
-  'SUPABASE_PUBLISHABLE_KEY',
-);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,16 +37,24 @@ Future<void> main() async {
       ),
     );
     SupabaseClient? cloudClient;
-    if (_supabaseUrl.isNotEmpty && _supabasePublishableKey.isNotEmpty) {
+    if (AppConfig.supabaseUrl.isNotEmpty &&
+        AppConfig.supabasePublishableKey.isNotEmpty) {
       try {
         await Supabase.initialize(
-          url: _supabaseUrl,
-          publishableKey: _supabasePublishableKey,
+          url: AppConfig.supabaseUrl,
+          publishableKey: AppConfig.supabasePublishableKey,
         );
         cloudClient = Supabase.instance.client;
-      } catch (_) {
+      } catch (error, stackTrace) {
+        debugPrint('PlastikKode Supabase initialization failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
         // Supabase remains an optional feature; local records stay available.
       }
+    } else {
+      debugPrint(
+        'PlastikKode Supabase defines missing: '
+        'url=${AppConfig.supabaseUrl.isNotEmpty}, key=${AppConfig.supabasePublishableKey.isNotEmpty}',
+      );
     }
     final syncService = CloudSyncService(
       store: SqliteSyncStore(local.database),
@@ -63,7 +67,10 @@ Future<void> main() async {
     }
     runApp(
       PlastikKodeApp(
-        detectionRepository: SqliteDetectionRepository(local.database),
+        detectionRepository: SqliteDetectionRepository(
+          local.database,
+          activeOwnerId: () => syncService.user?.id,
+        ),
         resinCatalogRepository: SqliteResinCatalogRepository(local.database),
         detectionEngine: pipeline,
         syncService: syncService,

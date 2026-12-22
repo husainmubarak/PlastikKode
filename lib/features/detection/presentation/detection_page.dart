@@ -10,6 +10,7 @@ import '../domain/inference/inference_result.dart';
 import '../domain/image_source_service.dart';
 import 'camera_capture_page.dart';
 import 'detection_result_page.dart';
+import '../../sync/data/cloud_sync_service.dart';
 
 class DetectionPage extends StatefulWidget {
   const DetectionPage({
@@ -17,10 +18,12 @@ class DetectionPage extends StatefulWidget {
     this.imageSourceService,
     this.detectionRepository,
     this.detectionEngine,
+    this.syncService,
   });
   final ImageSourceService? imageSourceService;
   final DetectionRepository? detectionRepository;
   final DetectionEngine? detectionEngine;
+  final CloudSyncService? syncService;
 
   @override
   State<DetectionPage> createState() => _DetectionPageState();
@@ -93,6 +96,7 @@ class _DetectionPageState extends State<DetectionPage> {
           source: source,
           repository: widget.detectionRepository,
           inference: inference,
+          syncService: widget.syncService,
         ),
       ),
     );
@@ -117,7 +121,9 @@ class _DetectionPageState extends State<DetectionPage> {
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
       children: [
         Container(
-          height: 300,
+          height: (MediaQuery.sizeOf(context).height * 0.37)
+              .clamp(220.0, 280.0)
+              .toDouble(),
           decoration: BoxDecoration(
             color: AppColors.forest,
             borderRadius: BorderRadius.circular(30),
@@ -135,34 +141,49 @@ class _DetectionPageState extends State<DetectionPage> {
                 size: 150,
                 color: Colors.white.withValues(alpha: .12),
               ),
-              Container(
-                width: 190,
-                height: 190,
-                decoration: BoxDecoration(
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: .78),
-                    width: 2,
+              Positioned(
+                top: 18,
+                child: Container(
+                  width: 160,
+                  height: 160,
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: .78),
+                      width: 2,
+                    ),
+                    borderRadius: BorderRadius.circular(28),
                   ),
-                  borderRadius: BorderRadius.circular(28),
-                ),
-                child: const Center(
-                  child: Icon(
-                    Icons.center_focus_strong_rounded,
-                    color: Colors.white,
-                    size: 62,
+                  child: const Center(
+                    child: Icon(
+                      Icons.center_focus_strong_rounded,
+                      color: Colors.white,
+                      size: 54,
+                    ),
                   ),
                 ),
               ),
-              const Positioned(
-                bottom: 20,
-                left: 18,
-                right: 18,
-                child: Text(
-                  'Arahkan kamera ke simbol segitiga dan angka RIC',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
+              Positioned(
+                bottom: 10,
+                left: 14,
+                right: 14,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: .14),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Text(
+                    'Arahkan kamera ke simbol segitiga dan angka RIC',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                      height: 1.2,
+                    ),
                   ),
                 ),
               ),

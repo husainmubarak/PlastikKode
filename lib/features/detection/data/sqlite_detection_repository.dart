@@ -7,8 +7,15 @@ import '../domain/detection_record.dart';
 import '../domain/detection_repository.dart';
 
 class SqliteDetectionRepository implements DetectionRepository {
-  const SqliteDetectionRepository(this._db);
+  const SqliteDetectionRepository(this._db, {this.activeOwnerId = _noOwner});
+  static String? _noOwner() => null;
   final Database _db;
+  final String? Function() activeOwnerId;
+  String get _ownerClause => activeOwnerId() == null
+      ? 'owner_id IS NULL'
+      : '(owner_id IS NULL OR owner_id = ?)';
+  List<Object?> get _ownerArgs =>
+      activeOwnerId() == null ? const [] : [activeOwnerId()];
 
   @override
   Future<void> save(DetectionRecord record) async {
@@ -37,8 +44,8 @@ class SqliteDetectionRepository implements DetectionRepository {
     await _db.transaction((txn) async {
       final rows = await txn.query(
         'detection_records',
-        where: 'id = ? AND deleted_at IS NULL',
-        whereArgs: [id],
+        where: 'id = ? AND deleted_at IS NULL AND $_ownerClause',
+        whereArgs: [id, ..._ownerArgs],
         limit: 1,
       );
       if (rows.isEmpty) {
@@ -53,8 +60,8 @@ class SqliteDetectionRepository implements DetectionRepository {
       final updated = await txn.update(
         'detection_records',
         record.toMap(),
-        where: 'id = ? AND deleted_at IS NULL',
-        whereArgs: [id],
+        where: 'id = ? AND deleted_at IS NULL AND $_ownerClause',
+        whereArgs: [id, ..._ownerArgs],
       );
       if (updated != 1) {
         throw StateError('Detection record could not be updated.');
@@ -73,8 +80,8 @@ class SqliteDetectionRepository implements DetectionRepository {
   Future<List<DetectionRecord>> getRecords({
     DetectionFilter filter = const DetectionFilter(),
   }) async {
-    final clauses = <String>['deleted_at IS NULL'];
-    final args = <Object?>[];
+    final clauses = <String>['deleted_at IS NULL', _ownerClause];
+    final args = <Object?>[..._ownerArgs];
     if (filter.resinCode != null) {
       clauses.add('resin_code = ?');
       args.add(filter.resinCode);
@@ -112,8 +119,8 @@ class SqliteDetectionRepository implements DetectionRepository {
   Future<DetectionRecord?> getById(String id) async {
     final rows = await _db.query(
       'detection_records',
-      where: 'id = ? AND deleted_at IS NULL',
-      whereArgs: [id],
+      where: 'id = ? AND deleted_at IS NULL AND $_ownerClause',
+      whereArgs: [id, ..._ownerArgs],
       limit: 1,
     );
     return rows.isEmpty ? null : DetectionRecord.fromMap(rows.first);
@@ -124,8 +131,8 @@ class SqliteDetectionRepository implements DetectionRepository {
     DateTime? from,
     DateTime? to,
   }) async {
-    final clauses = <String>['deleted_at IS NULL'];
-    final args = <Object?>[];
+    final clauses = <String>['deleted_at IS NULL', _ownerClause];
+    final args = <Object?>[..._ownerArgs];
     if (from != null) {
       clauses.add('captured_at >= ?');
       args.add(from.toUtc().toIso8601String());
@@ -189,8 +196,8 @@ class SqliteDetectionRepository implements DetectionRepository {
     final rows = await txn.query(
       'detection_records',
       columns: ['owner_id'],
-      where: 'id = ? AND deleted_at IS NULL',
-      whereArgs: [id],
+      where: 'id = ? AND deleted_at IS NULL AND $_ownerClause',
+      whereArgs: [id, ..._ownerArgs],
       limit: 1,
     );
     if (rows.isEmpty) return;
@@ -202,8 +209,8 @@ class SqliteDetectionRepository implements DetectionRepository {
         'updated_at': now.toIso8601String(),
         'sync_status': RecordSyncStatus.pending.name,
       },
-      where: 'id = ? AND deleted_at IS NULL',
-      whereArgs: [id],
+      where: 'id = ? AND deleted_at IS NULL AND $_ownerClause',
+      whereArgs: [id, ..._ownerArgs],
     );
     if (updated == 1) {
       await _enqueue(txn, id, 'delete', now, ownerId: ownerId);

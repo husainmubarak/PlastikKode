@@ -44,7 +44,7 @@ class CloudSyncService extends ChangeNotifier {
   String? get lastError => _lastError;
   DateTime? get lastSyncAt => _lastSyncAt;
 
-  Future<int> get pendingCount => store.pendingCount();
+  Future<int> get pendingCount => store.pendingCount(user?.id);
 
   Future<void> initialize() async {
     _preferences = await SharedPreferences.getInstance();
@@ -107,10 +107,14 @@ class CloudSyncService extends ChangeNotifier {
   }
 
   Future<void> setBackupPhotos(bool enabled) async {
+    final currentUser = user;
     _backupPhotos = enabled;
     await _preferences?.setBool(_photosKey, enabled);
     notifyListeners();
-    if (enabled && _syncEnabled) await syncNow();
+    if (enabled && _syncEnabled && currentUser != null) {
+      await store.queueMissingPhotoBackups(currentUser.id);
+      await syncNow();
+    }
   }
 
   Future<void> syncNow() async {
@@ -132,7 +136,7 @@ class CloudSyncService extends ChangeNotifier {
     notifyListeners();
     try {
       await store.claimLocalRecords(currentUser.id);
-      for (final entry in await store.queued()) {
+      for (final entry in await store.queued(currentUser.id)) {
         try {
           if (entry.ownerId != null && entry.ownerId != currentUser.id) {
             throw StateError('Record dimiliki akun cloud lain.');
@@ -207,7 +211,8 @@ class CloudSyncService extends ChangeNotifier {
   }
 
   Future<void> clearLocalHistory() async {
-    final rows = await store.recordsForClear();
+    final ownerId = user?.id;
+    final rows = await store.recordsForClear(ownerId);
     for (final row in rows) {
       final path = row.imageLocalPath;
       if (path.isNotEmpty) {
@@ -219,7 +224,7 @@ class CloudSyncService extends ChangeNotifier {
         }
       }
     }
-    await store.clearLocalRecords();
+    await store.clearLocalRecords(ownerId);
     notifyListeners();
     if (_syncEnabled && isAuthenticated) await syncNow();
   }
@@ -311,7 +316,7 @@ class CloudSyncService extends ChangeNotifier {
   Future<void> _scheduleRetry() async {
     _retryTimer?.cancel();
     if (!_syncEnabled || !isAuthenticated || client == null) return;
-    final next = await store.nextRetryAt();
+    final next = await store.nextRetryAt(user!.id);
     if (next == null) return;
     final delay = next.difference(DateTime.now().toUtc());
     _retryTimer = Timer(delay.isNegative ? Duration.zero : delay, () {

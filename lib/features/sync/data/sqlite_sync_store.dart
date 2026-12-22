@@ -17,11 +17,11 @@ class SqliteSyncStore {
   const SqliteSyncStore(this.database);
   final Database database;
 
-  Future<List<SyncOutboxEntry>> queued() async {
+  Future<List<SyncOutboxEntry>> queued(String ownerId) async {
     final rows = await database.query(
       'sync_outbox',
-      where: 'queued_at <= ?',
-      whereArgs: [DateTime.now().toUtc().toIso8601String()],
+      where: '(owner_id IS NULL OR owner_id = ?) AND queued_at <= ?',
+      whereArgs: [ownerId, DateTime.now().toUtc().toIso8601String()],
       orderBy: 'queued_at ASC',
       limit: 100,
     );
@@ -66,6 +66,33 @@ class SqliteSyncStore {
           'operation': 'upsert',
           'owner_id': ownerId,
           'queued_at': row['updated_at'],
+          'attempts': 0,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+    });
+  }
+
+  Future<void> queueMissingPhotoBackups(String ownerId) async {
+    await database.transaction((txn) async {
+      final rows = await txn.query(
+        'detection_records',
+        columns: ['id', 'updated_at'],
+        where: 'owner_id = ? AND deleted_at IS NULL AND image_cloud_path IS NULL AND image_local_path != ?',
+        whereArgs: [ownerId, ''],
+      );
+      for (final row in rows) {
+        final id = row['id']! as String;
+        await txn.update(
+          'detection_records',
+          {'sync_status': RecordSyncStatus.pending.name},
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+        await txn.insert('sync_outbox', {
+          'record_id': id,
+          'operation': 'upsert',
+          'owner_id': ownerId,
+          'queued_at': DateTime.now().toUtc().toIso8601String(),
           'attempts': 0,
         }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
@@ -208,8 +235,14 @@ class SqliteSyncStore {
     whereArgs: [id],
   );
 
-  Future<List<DetectionRecord>> recordsForClear() async {
-    final rows = await database.query('detection_records');
+  Future<List<DetectionRecord>> recordsForClear(String? ownerId) async {
+    final rows = await database.query(
+      'detection_records',
+      where: ownerId == null
+          ? 'owner_id IS NULL'
+          : '(owner_id IS NULL OR owner_id = ?)',
+      whereArgs: ownerId == null ? null : [ownerId],
+    );
     return rows.map(DetectionRecord.fromMap).toList(growable: false);
   }
 
@@ -239,11 +272,15 @@ class SqliteSyncStore {
     });
   }
 
-  Future<List<String>> clearLocalRecords() async {
+  Future<List<String>> clearLocalRecords(String? ownerId) async {
     return database.transaction((txn) async {
       final rows = await txn.query(
         'detection_records',
         columns: ['id', 'owner_id'],
+        where: ownerId == null
+            ? 'owner_id IS NULL'
+            : '(owner_id IS NULL OR owner_id = ?)',
+        whereArgs: ownerId == null ? null : [ownerId],
       );
       final cloudOwned = <String>[];
       for (final row in rows) {
@@ -265,20 +302,30 @@ class SqliteSyncStore {
           );
         }
       }
-      await txn.delete('detection_records');
+      await txn.delete(
+        'detection_records',
+        where: ownerId == null
+            ? 'owner_id IS NULL'
+            : '(owner_id IS NULL OR owner_id = ?)',
+        whereArgs: ownerId == null ? null : [ownerId],
+      );
       return cloudOwned;
     });
   }
 
-  Future<int> pendingCount() async =>
+  Future<int> pendingCount(String? ownerId) async =>
       Sqflite.firstIntValue(
-        await database.rawQuery('SELECT COUNT(*) FROM sync_outbox'),
+        await database.rawQuery(
+          'SELECT COUNT(*) FROM sync_outbox WHERE ${ownerId == null ? 'owner_id IS NULL' : '(owner_id IS NULL OR owner_id = ?)'}',
+          ownerId == null ? const [] : [ownerId],
+        ),
       ) ??
       0;
 
-  Future<DateTime?> nextRetryAt() async {
+  Future<DateTime?> nextRetryAt(String ownerId) async {
     final rows = await database.rawQuery(
-      'SELECT MIN(queued_at) AS next_at FROM sync_outbox',
+      'SELECT MIN(queued_at) AS next_at FROM sync_outbox WHERE owner_id IS NULL OR owner_id = ?',
+      [ownerId],
     );
     final value = rows.single['next_at'] as String?;
     return value == null ? null : DateTime.tryParse(value)?.toUtc();

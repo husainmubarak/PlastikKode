@@ -10,13 +10,13 @@ Foto tetap lokal secara default. Pengguna dapat mengaktifkan backup foto; file d
 
 Proyek `PlastikKode` sudah tersedia di region `ap-southeast-1` dengan ref `vvisdpvukdubzezexthd`. Skema pada [`supabase/schema.sql`](../supabase/schema.sql) sudah diterapkan. Tabel `detection_records` dan `detection_deletions` memakai RLS untuk akun terautentikasi; bucket `detection-images` privat dengan kebijakan per user.
 
-Konfigurasikan URL dan publishable key publik saat build. Jangan memakai service-role key. Publishable key dapat diambil ulang dari halaman API Keys pada Supabase Dashboard jika perlu rotasi.
+URL dan publishable key publik proyek sudah menjadi konfigurasi default aplikasi, sehingga login dan sinkronisasi tetap aktif saat aplikasi dijalankan langsung dari IDE. Nilainya dapat dioverride saat build memakai `--dart-define`. Jangan pernah memakai service-role key. Publishable key dapat diambil ulang dari halaman API Keys pada Supabase Dashboard jika perlu rotasi.
 
 ```powershell
 flutter run --dart-define=SUPABASE_URL=https://vvisdpvukdubzezexthd.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_s5z6dhGVvk5ZzwLG8xG_tA_tdY2517T
 ```
 
-Untuk build APK gunakan argumen `--dart-define` yang sama pada `flutter build apk`. Jika nilainya tidak ada, login/cloud dinonaktifkan sementara fitur lokal tetap tersedia. Build Android pada emulator perlu memakai kedua define agar dapat terhubung ke proyek PlastikKode.
+Untuk build APK gunakan argumen `--dart-define` yang sama pada `flutter build apk`. Build standar tetap terhubung memakai konfigurasi default; gunakan kedua define hanya bila ingin mengganti proyek Supabase.
 
 ## Catatan operasional
 
@@ -24,4 +24,4 @@ Untuk build APK gunakan argumen `--dart-define` yang sama pada `flutter build ap
 - Metadata disinkronkan otomatis hanya setelah pengguna login dan mengaktifkan sinkronisasi.
 - Foto hanya diunggah setelah opsi backup foto diaktifkan.
 - Konflik pull mempertahankan perubahan lokal yang masih pending dan koreksi manual pengguna.
-- Skema remote dan API Auth sudah diverifikasi. Sinkronisasi data terautentikasi belum diuji end-to-end karena belum ada akun pengguna PlastikKode untuk digunakan pada emulator.
+- Skema remote, API Auth, serta alur sinkronisasi data terautentikasi sudah diuji end-to-end pada emulator dengan akun QA.

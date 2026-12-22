@@ -40,7 +40,7 @@ void main() {
       await store.claimLocalRecords('user-a');
 
       final record = await store.record('00000000-0000-4000-8000-000000000001');
-      final queue = await store.queued();
+      final queue = await store.queued("user-a");
       expect(record?.ownerId, 'user-a');
       expect(record?.syncStatus, RecordSyncStatus.pending);
       expect(queue, hasLength(1));
@@ -72,6 +72,23 @@ void main() {
       await store.applyRemote(remote);
 
       expect((await store.record(corrected.id))?.resinCode, 2);
+    },
+  );
+
+  test(
+    'queues existing local photos when cloud photo backup is enabled',
+    () async {
+      final synced = makeRecord(ownerId: 'user-a').toMap()
+        ..['sync_status'] = RecordSyncStatus.synced.name;
+      await local.database.insert('detection_records', synced);
+
+      await store.queueMissingPhotoBackups('user-a');
+
+      final queue = await store.queued("user-a");
+      final record = await store.record('00000000-0000-4000-8000-000000000001');
+      expect(queue, hasLength(1));
+      expect(queue.single.operation, 'upsert');
+      expect(record?.syncStatus, RecordSyncStatus.pending);
     },
   );
 }

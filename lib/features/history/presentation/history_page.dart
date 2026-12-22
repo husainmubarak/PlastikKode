@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -6,10 +7,12 @@ import '../../../app/app_config.dart';
 import '../../detection/domain/detection_record.dart';
 import '../../detection/domain/detection_repository.dart';
 import '../../resin_catalog/domain/resin_type.dart';
+import '../../sync/data/cloud_sync_service.dart';
 
 class HistoryPage extends StatefulWidget {
-  const HistoryPage({super.key, required this.repository});
+  const HistoryPage({super.key, required this.repository, this.syncService});
   final DetectionRepository? repository;
+  final CloudSyncService? syncService;
   @override
   HistoryPageState createState() => HistoryPageState();
 }
@@ -95,6 +98,7 @@ class HistoryPageState extends State<HistoryPage> {
               Expanded(
                 child: DropdownButtonFormField<int?>(
                   initialValue: _code,
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Kode',
                     isDense: true,
@@ -121,6 +125,7 @@ class HistoryPageState extends State<HistoryPage> {
               Expanded(
                 child: DropdownButtonFormField<ReviewStatus?>(
                   initialValue: _status,
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Status',
                     isDense: true,
@@ -156,13 +161,20 @@ class HistoryPageState extends State<HistoryPage> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
           child: Row(
             children: [
-              OutlinedButton.icon(
-                onPressed: _pickDateRange,
-                icon: const Icon(Icons.date_range_rounded, size: 18),
-                label: Text(
-                  _dateRange == null
-                      ? 'Semua tanggal'
-                      : '${_date(_dateRange!.start)} – ${_date(_dateRange!.end)}',
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _pickDateRange,
+                  icon: const Icon(Icons.date_range_rounded, size: 18),
+                  label: Text(
+                    _dateRange == null
+                        ? 'Semua tanggal'
+                        : '${_date(_dateRange!.start)} ? ${_date(_dateRange!.end)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    alignment: Alignment.centerLeft,
+                  ),
                 ),
               ),
               if (_dateRange != null)
@@ -247,6 +259,10 @@ class HistoryPageState extends State<HistoryPage> {
     );
     if (confirm == true) {
       await widget.repository?.softDelete(record.id);
+      final sync = widget.syncService;
+      if (sync != null && sync.syncEnabled && sync.isAuthenticated) {
+        unawaited(sync.syncNow());
+      }
       if (mounted) reload();
     }
   }

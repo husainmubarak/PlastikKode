@@ -52,6 +52,11 @@ class _HomeShellState extends State<HomeShell> {
             repository: widget.detectionRepository,
             catalogRepository: widget.resinCatalogRepository,
             onDetect: () => _selectTab(1),
+            onSettings: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => SettingsPage(syncService: widget.syncService),
+              ),
+            ),
             startupError: widget.startupError,
             modelReady:
                 widget.detectionEngine?.availability ==
@@ -60,13 +65,17 @@ class _HomeShellState extends State<HomeShell> {
           DetectionPage(
             detectionRepository: widget.detectionRepository,
             detectionEngine: widget.detectionEngine,
+            syncService: widget.syncService,
           ),
-          HistoryPage(key: _historyKey, repository: widget.detectionRepository),
+          HistoryPage(
+            key: _historyKey,
+            repository: widget.detectionRepository,
+            syncService: widget.syncService,
+          ),
           StatisticsPage(
             key: _statisticsKey,
             repository: widget.detectionRepository,
           ),
-          SettingsPage(syncService: widget.syncService),
         ],
       ),
     ),
@@ -94,11 +103,6 @@ class _HomeShellState extends State<HomeShell> {
           selectedIcon: Icon(Icons.bar_chart_rounded),
           label: 'Statistik',
         ),
-        NavigationDestination(
-          icon: Icon(Icons.settings_outlined),
-          selectedIcon: Icon(Icons.settings_rounded),
-          label: 'Profil',
-        ),
       ],
     ),
   );
@@ -109,12 +113,14 @@ class _HomePage extends StatelessWidget {
     required this.repository,
     required this.catalogRepository,
     required this.onDetect,
+    required this.onSettings,
     required this.modelReady,
     this.startupError,
   });
   final DetectionRepository? repository;
   final ResinCatalogRepository? catalogRepository;
   final VoidCallback onDetect;
+  final VoidCallback onSettings;
   final bool modelReady;
   final String? startupError;
   @override
@@ -136,10 +142,25 @@ class _HomePage extends StatelessWidget {
               ],
             ),
           ),
-          IconButton.filledTonal(
-            onPressed: () {},
-            tooltip: 'Pengaturan',
-            icon: const Icon(Icons.tune_rounded),
+          IconButton(
+            onPressed: onSettings,
+            tooltip: 'Profil dan pengaturan',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+            icon: Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: AppColors.mint,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.border),
+              ),
+              child: const Icon(
+                Icons.person_rounded,
+                color: AppColors.forest,
+                size: 23,
+              ),
+            ),
           ),
         ],
       ),
@@ -238,82 +259,96 @@ class _StatusCard extends StatelessWidget {
 class _HeroCard extends StatelessWidget {
   const _HeroCard({required this.onTap});
   final VoidCallback onTap;
+
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(20, 20, 16, 18),
-    decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [AppColors.forest, AppColors.primary, AppColors.emerald],
-      ),
-      borderRadius: BorderRadius.circular(28),
-      boxShadow: [
-        BoxShadow(
-          color: AppColors.primary.withValues(alpha: .2),
-          blurRadius: 22,
-          offset: const Offset(0, 10),
-        ),
-      ],
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .16),
-                  borderRadius: BorderRadius.circular(30),
-                ),
-                child: const Text(
-                  'PLASTIK LEBIH DIPAHAMI',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 9,
-                    letterSpacing: .8,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Identifikasi plastik\ndalam satu foto',
-                style: Theme.of(context).textTheme.titleLarge
-                    ?.copyWith(color: Colors.white, fontSize: 20, height: 1.2),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Kenali simbol resin pada kemasanmu.',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Colors.white.withValues(alpha: .82),
-                  fontSize: 12,
-                ),
-              ),
-              const SizedBox(height: 16),
-              FilledButton.tonalIcon(
-                onPressed: onTap,
-                icon: const Icon(Icons.center_focus_strong_rounded, size: 18),
-                label: const Text('Mulai deteksi'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: AppColors.forest,
-                  minimumSize: const Size(0, 42),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                ),
-              ),
-            ],
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final showIllustration = constraints.maxWidth >= 370;
+      return Container(
+        padding: const EdgeInsets.fromLTRB(20, 20, 16, 18),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [AppColors.forest, AppColors.primary, AppColors.emerald],
           ),
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withValues(alpha: .2),
+              blurRadius: 22,
+              offset: const Offset(0, 10),
+            ),
+          ],
         ),
-        const SizedBox(width: 2),
-        const RicIllustration(compact: true),
-      ],
-    ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: .16),
+                      borderRadius: BorderRadius.circular(30),
+                    ),
+                    child: const Text(
+                      'PLASTIK LEBIH DIPAHAMI',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 9,
+                        letterSpacing: .8,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Identifikasi plastik\ndalam satu foto',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      color: Colors.white,
+                      fontSize: 20,
+                      height: 1.2,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Kenali simbol resin pada kemasanmu.',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Colors.white.withValues(alpha: .82),
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton.tonalIcon(
+                    onPressed: onTap,
+                    icon: const Icon(
+                      Icons.center_focus_strong_rounded,
+                      size: 18,
+                    ),
+                    label: const Text('Mulai deteksi'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: AppColors.forest,
+                      minimumSize: const Size(0, 42),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (showIllustration) ...[
+              const SizedBox(width: 4),
+              const RicIllustration(compact: true),
+            ],
+          ],
+        ),
+      );
+    },
   );
 }
 
@@ -324,50 +359,64 @@ class _RicGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FutureBuilder<List<ResinType>>(
     future: catalogRepository?.getAll() ?? Future.value(resinCatalog),
-    builder: (context, snapshot) {
-      final resins = snapshot.data ?? resinCatalog;
-      return Wrap(
-        spacing: 9,
-        runSpacing: 9,
-        children: List.generate(
-          resins.length,
-          (i) => InkWell(
-            borderRadius: BorderRadius.circular(17),
-            onTap: () => onSelected(resins[i]),
-            child: Container(
-              width: (MediaQuery.sizeOf(context).width - 58) / 4,
-              padding: const EdgeInsets.symmetric(vertical: 11),
-              decoration: BoxDecoration(
-                color: Colors.white,
+    builder: (context, snapshot) => LayoutBuilder(
+      builder: (context, constraints) {
+        final resins = snapshot.data ?? resinCatalog;
+        const columns = 4;
+        const gap = 9.0;
+        final tileWidth =
+            (constraints.maxWidth - gap * (columns - 1)) / columns;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: List.generate(
+            resins.length,
+            (i) => SizedBox(
+              width: tileWidth,
+              child: InkWell(
                 borderRadius: BorderRadius.circular(17),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Column(
-                children: [
-                  Text(
-                    '${resins[i].code}',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primary,
-                    ),
+                onTap: () => onSelected(resins[i]),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 11,
+                    horizontal: 3,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    resins[i].abbreviation,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.secondary,
-                    ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(17),
+                    border: Border.all(color: AppColors.border),
                   ),
-                ],
+                  child: Column(
+                    children: [
+                      Text(
+                        '${resins[i].code}',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          resins[i].abbreviation,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.secondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      );
-    },
+        );
+      },
+    ),
   );
 }
 

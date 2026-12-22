@@ -145,15 +145,15 @@ class _SettingsPageState extends State<SettingsPage> {
                 children: [
                   if (!service.isConfigured)
                     const _InfoMessage(
-                      text: 'Supabase belum dikonfigurasi. Mode lokal tetap berfungsi. Konfigurasikan SUPABASE_URL dan SUPABASE_ANON_KEY saat build untuk mengaktifkan akun dan sinkronisasi.',
+                      text: 'Mode cloud belum tersedia. Data tetap tersimpan lokal.',
                     )
                   else if (!service.isAuthenticated)
                     const _InfoMessage(
-                      text: 'Masuk ke akun untuk mengaktifkan sinkronisasi. Riwayat lokal tidak dikirim sebelum sinkronisasi diaktifkan.',
+                      text: 'Masuk untuk menyinkronkan data ke cloud.',
                     )
                   else ...[
                     const _InfoMessage(
-                      text: 'Saat sinkronisasi diaktifkan, riwayat lokal yang belum terhubung ke akun ini akan dikirim ke akun cloud. Backup foto terpisah dan tetap nonaktif sampai Anda mengaktifkannya.',
+                      text: 'Aktifkan sinkronisasi untuk mencadangkan catatan ke cloud.',
                     ),
                     const SizedBox(height: 10),
                     SwitchListTile.adaptive(
@@ -265,10 +265,6 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget _accountForm(CloudSyncService service) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      if (!service.isConfigured)
-        const _InfoMessage(
-          text: 'Akun tersedia setelah kredensial publik proyek Supabase dikonfigurasi.',
-        ),
       TextField(
         controller: _email,
         keyboardType: TextInputType.emailAddress,
@@ -283,24 +279,39 @@ class _SettingsPageState extends State<SettingsPage> {
         decoration: const InputDecoration(labelText: 'Kata sandi'),
       ),
       const SizedBox(height: 12),
-      Row(
-        children: [
-          Expanded(
-            child: FilledButton(
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final actions = [
+            FilledButton(
               onPressed: !service.isConfigured || _busy
                   ? null
                   : () => _authenticate(createAccount: _creatingAccount),
               child: Text(_creatingAccount ? 'Buat akun' : 'Masuk'),
             ),
-          ),
-          const SizedBox(width: 8),
-          TextButton(
-            onPressed: !service.isConfigured || _busy
-                ? null
-                : () => setState(() => _creatingAccount = !_creatingAccount),
-            child: Text(_creatingAccount ? 'Sudah punya akun' : 'Daftar'),
-          ),
-        ],
+            TextButton(
+              onPressed: !service.isConfigured || _busy
+                  ? null
+                  : () => setState(() => _creatingAccount = !_creatingAccount),
+              child: Text(_creatingAccount ? 'Sudah punya akun' : 'Daftar'),
+            ),
+          ];
+          if (constraints.maxWidth < 330) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                actions[0],
+                Center(child: actions[1]),
+              ],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: actions[0]),
+              const SizedBox(width: 8),
+              actions[1],
+            ],
+          );
+        },
       ),
     ],
   );
@@ -324,7 +335,7 @@ class _SettingsAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) => AppBar(
     title: const Text('Profil & pengaturan'),
-    automaticallyImplyLeading: false,
+    automaticallyImplyLeading: true,
   );
 }
 

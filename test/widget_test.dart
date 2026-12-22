@@ -15,7 +15,7 @@ void main() {
 
   testWidgets('navigation opens local history and statistics', (tester) async {
     await tester.pumpWidget(const PlastikKodeApp());
-    await tester.tap(find.text('Lewati dulu'));
+    await tester.tap(find.text('Mulai jelajahi'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Deteksi'));
     await tester.pumpAndSettle();

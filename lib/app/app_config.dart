@@ -3,6 +3,16 @@ import 'package:flutter/material.dart';
 abstract final class AppConfig {
   static const appName = 'PlastikKode';
   static const tagline = 'Kenali plastik, mulai dari kodenya.';
+
+  // Supabase publishable key is intended for client applications.
+  static const supabaseUrl = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: 'https://vvisdpvukdubzezexthd.supabase.co',
+  );
+  static const supabasePublishableKey = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+    defaultValue: 'sb_publishable_s5z6dhGVvk5ZzwLG8xG_tA_tdY2517T',
+  );
 }
 
 abstract final class AppColors {

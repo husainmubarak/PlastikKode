@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 
@@ -11,6 +12,7 @@ import '../../resin_catalog/domain/resin_type.dart';
 import '../data/local_image_storage.dart';
 import '../domain/inference/inference_result.dart';
 import '../domain/inference/inference_models.dart';
+import '../../sync/data/cloud_sync_service.dart';
 
 class DetectionResultPage extends StatefulWidget {
   const DetectionResultPage({
@@ -19,11 +21,13 @@ class DetectionResultPage extends StatefulWidget {
     required this.source,
     required this.inference,
     this.repository,
+    this.syncService,
   });
   final File imageFile;
   final CaptureSource source;
   final InferenceResult inference;
   final DetectionRepository? repository;
+  final CloudSyncService? syncService;
 
   @override
   State<DetectionResultPage> createState() => _DetectionResultPageState();
@@ -111,6 +115,7 @@ class _DetectionResultPageState extends State<DetectionResultPage> {
           updatedAt: record.updatedAt,
         ),
       );
+      _requestSync();
       _recordId = record.id;
       if (mounted) setState(() => _saving = false);
     } catch (_) {
@@ -185,6 +190,7 @@ class _DetectionResultPageState extends State<DetectionResultPage> {
                 widget.inference.status == InferenceStatus.detected ||
                 widget.inference.status == InferenceStatus.needsReview,
           );
+          _requestSync();
         } catch (_) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -199,6 +205,13 @@ class _DetectionResultPageState extends State<DetectionResultPage> {
         }
       }
       setState(() => _manualCode = selected);
+    }
+  }
+
+  void _requestSync() {
+    final service = widget.syncService;
+    if (service != null && service.syncEnabled && service.isAuthenticated) {
+      unawaited(service.syncNow());
     }
   }
 
@@ -491,7 +504,15 @@ class _DetailRow extends StatelessWidget {
             style: const TextStyle(color: AppColors.secondary),
           ),
         ),
-        Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+        Flexible(
+          child: Text(
+            value,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.end,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ),
       ],
     ),
   );
