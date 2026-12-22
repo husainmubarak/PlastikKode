@@ -12,7 +12,7 @@ void main() {
     expect(find.text('PET'), findsNWidgets(2));
   });
 
-  testWidgets('navigation opens labelled milestone placeholders', (
+  testWidgets('detection remains a placeholder and history is ready', (
     tester,
   ) async {
     await tester.pumpWidget(const PlastikKodeApp());
@@ -24,8 +24,11 @@ void main() {
       find.textContaining('Alur kamera dan pemilihan gambar hadir'),
       findsOneWidget,
     );
+    expect(find.text('Catat PET'), findsNothing);
+
     await tester.tap(find.text('Riwayat'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Riwayat lokal akan tersedia'), findsOneWidget);
+    expect(find.text('Total pemindaian: 0'), findsOneWidget);
+    expect(find.text('Belum ada pemindaian'), findsOneWidget);
   });
 }
