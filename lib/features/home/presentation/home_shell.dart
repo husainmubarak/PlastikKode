@@ -363,7 +363,7 @@ class _HomePage extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              'Tampilan kode resin',
+              'Jenis Kode Resin',
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
@@ -377,9 +377,10 @@ class _HomePage extends StatelessWidget {
       const SizedBox(height: 12),
       const _RicGrid(),
       const SizedBox(height: 24),
-      Text('Aktivitas kamu', style: Theme.of(context).textTheme.titleLarge),
+      Text('Riwayat Terakhir', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 4),
       const SizedBox(height: 12),
-      const _EmptyActivity(),
+      _RecentScans(scans: scans),
     ],
   );
 }
@@ -1186,50 +1187,37 @@ class _ResinPackagingPainter extends CustomPainter {
       packaging != oldDelegate.packaging || color != oldDelegate.color;
 }
 
-class _EmptyActivity extends StatelessWidget {
-  const _EmptyActivity();
+class _RecentScans extends StatelessWidget {
+  const _RecentScans({required this.scans});
+
+  final List<_ScanRecord> scans;
+
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(18),
-      child: Row(
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: const BoxDecoration(
-              color: AppColors.mint,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.photo_camera_outlined,
-              color: AppColors.primary,
-            ),
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Belum ada deteksi',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.text,
-                  ),
-                ),
-                SizedBox(height: 3),
-                Text(
-                  'Hasil yang tersimpan akan muncul di sini.',
-                  style: TextStyle(fontSize: 12, color: AppColors.secondary),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final cutoff = now.subtract(const Duration(hours: 24));
+    final recentScans =
+        scans.where((scan) {
+          return !scan.scannedAt.isBefore(cutoff) &&
+              !scan.scannedAt.isAfter(now);
+        }).toList()..sort((first, second) {
+          return second.scannedAt.compareTo(first.scannedAt);
+        });
+
+    if (recentScans.isEmpty) {
+      return const Card(
+        child: ListTile(
+          leading: Icon(Icons.history_rounded, color: AppColors.primary),
+          title: Text('Belum ada pemindaian dalam 1 hari terakhir'),
+          subtitle: Text('Hasil pemindaian terbaru akan muncul di sini.'),
+        ),
+      );
+    }
+
+    return Column(
+      children: [for (final scan in recentScans) _ScanTile(scan: scan)],
+    );
+  }
 }
 
 class _ScanRecord {

@@ -113,7 +113,7 @@ void main() {
   testWidgets('home resin guide shows codes, packaging, and examples', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(360, 800);
+    tester.view.physicalSize = const Size(360, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -127,11 +127,6 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Tampilan kode resin'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.textContaining('botol air mineral'),
-      240,
-      scrollable: find.byType(Scrollable).first,
-    );
 
     for (final name in ['PET', 'HDPE', 'PP']) {
       expect(find.byKey(ValueKey('resin-name-$name')), findsOneWidget);
@@ -142,6 +137,15 @@ void main() {
     expect(find.textContaining('botol air mineral'), findsOneWidget);
     expect(find.textContaining('botol detergen'), findsOneWidget);
     expect(find.textContaining('gelas plastik'), findsOneWidget);
+
+    await tester.drag(find.byType(ListView).first, const Offset(0, -1200));
+    await tester.pumpAndSettle();
+    expect(find.text('Riwayat Terakhir'), findsOneWidget);
+    expect(find.text('Pemindaian dalam 24 jam terakhir'), findsOneWidget);
+    expect(
+      find.text('Belum ada pemindaian dalam 1 hari terakhir'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('notification icon opens the list and the switch controls tips', (
