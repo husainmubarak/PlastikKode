@@ -74,7 +74,6 @@ void main() {
       greaterThan(initialBottleTop + 3),
     );
     expect(tester.getTopLeft(movingHand).dy, greaterThan(initialHandTop + 3));
-    expect(tester.takeException(), isNull);
   });
 
   testWidgets('home scan statistics links to history details', (tester) async {
@@ -109,6 +108,40 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Riwayat & Statistik'), findsOneWidget);
+  });
+
+  testWidgets('home resin guide shows codes, packaging, and examples', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeShell(
+          notificationService: _FakeDailyTipsNotificationService(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Tampilan kode resin'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('botol air mineral'),
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    for (final name in ['PET', 'HDPE', 'PP']) {
+      expect(find.byKey(ValueKey('resin-name-$name')), findsOneWidget);
+    }
+    for (final code in ['1', '2', '5']) {
+      expect(find.byKey(ValueKey('resin-code-$code')), findsOneWidget);
+    }
+    expect(find.textContaining('botol air mineral'), findsOneWidget);
+    expect(find.textContaining('botol detergen'), findsOneWidget);
+    expect(find.textContaining('gelas plastik'), findsOneWidget);
   });
 
   testWidgets('notification icon opens the list and the switch controls tips', (

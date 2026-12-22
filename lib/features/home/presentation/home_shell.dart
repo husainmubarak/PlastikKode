@@ -361,8 +361,12 @@ class _HomePage extends StatelessWidget {
       const SizedBox(height: 26),
       Row(
         children: [
-          Text('Kode resin', style: Theme.of(context).textTheme.titleLarge),
-          const Spacer(),
+          Expanded(
+            child: Text(
+              'Tampilan kode resin',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
           Text(
             '3 jenis',
             style: Theme.of(context).textTheme.bodyMedium
@@ -929,45 +933,257 @@ class _PlasticBottle extends StatelessWidget {
 
 class _RicGrid extends StatelessWidget {
   const _RicGrid();
-  static const labels = ['PET', 'HDPE', 'PP'];
+
+  static const materials = [
+    _ResinMaterial(
+      code: '1',
+      name: 'PET',
+      packaging: _ResinPackaging.waterBottle,
+      color: Color(0xFF3B9BC8),
+      description:
+          'Ringan dan umumnya bening, sering digunakan untuk kemasan minuman.',
+      examples: 'Contoh: botol air mineral dan botol minuman.',
+    ),
+    _ResinMaterial(
+      code: '2',
+      name: 'HDPE',
+      packaging: _ResinPackaging.detergentBottle,
+      color: Color(0xFF7E9B3D),
+      description:
+          'Kuat dan cukup kaku, cocok untuk berbagai kemasan kebutuhan rumah.',
+      examples: 'Contoh: botol detergen, sampo, dan jeriken.',
+    ),
+    _ResinMaterial(
+      code: '5',
+      name: 'PP',
+      packaging: _ResinPackaging.cup,
+      color: Color(0xFFD58D3B),
+      description:
+          'Ringan dan lebih tahan panas dibanding banyak plastik lain.',
+      examples: 'Contoh: gelas plastik, wadah makanan, dan tutup botol.',
+    ),
+  ];
+
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 9,
-    runSpacing: 9,
-    children: List.generate(
-      labels.length,
-      (i) => Container(
-        width: (MediaQuery.sizeOf(context).width - 58) / 4,
-        padding: const EdgeInsets.symmetric(vertical: 11),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(17),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Column(
-          children: [
-            Text(
-              '${i + 1}',
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: AppColors.primary,
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (final material in materials) _ResinMaterialCard(material: material),
+    ],
+  );
+}
+
+class _ResinMaterial {
+  const _ResinMaterial({
+    required this.code,
+    required this.name,
+    required this.packaging,
+    required this.color,
+    required this.description,
+    required this.examples,
+  });
+
+  final String code;
+  final String name;
+  final _ResinPackaging packaging;
+  final Color color;
+  final String description;
+  final String examples;
+}
+
+enum _ResinPackaging { waterBottle, detergentBottle, cup }
+
+class _ResinMaterialCard extends StatelessWidget {
+  const _ResinMaterialCard({required this.material});
+
+  final _ResinMaterial material;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(13),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: material.color.withValues(alpha: .12),
+              shape: BoxShape.circle,
+            ),
+            child: CustomPaint(
+              painter: _ResinPackagingPainter(
+                packaging: material.packaging,
+                color: material.color,
               ),
             ),
-            const SizedBox(height: 2),
-            Text(
-              labels[i],
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: AppColors.secondary,
-              ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 25,
+                      height: 25,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: material.color.withValues(alpha: .12),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        material.code,
+                        key: ValueKey('resin-code-${material.code}'),
+                        style: TextStyle(
+                          color: material.color,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      material.name,
+                      key: ValueKey('resin-name-${material.name}'),
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  material.description,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  material.examples,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: AppColors.secondary),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     ),
   );
+}
+
+class _ResinPackagingPainter extends CustomPainter {
+  const _ResinPackagingPainter({required this.packaging, required this.color});
+
+  final _ResinPackaging packaging;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 48, size.height / 48);
+    final fill = Paint()..color = color;
+    final outline = Paint()
+      ..color = AppColors.forest.withValues(alpha: .22)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeJoin = StrokeJoin.round;
+    final label = Paint()..color = Colors.white.withValues(alpha: .82);
+
+    switch (packaging) {
+      case _ResinPackaging.waterBottle:
+        final bottle = Path()
+          ..moveTo(19, 5)
+          ..lineTo(29, 5)
+          ..lineTo(29, 12)
+          ..lineTo(33, 17)
+          ..lineTo(35, 20)
+          ..lineTo(35, 41)
+          ..quadraticBezierTo(35, 44, 32, 44)
+          ..lineTo(16, 44)
+          ..quadraticBezierTo(13, 44, 13, 41)
+          ..lineTo(13, 20)
+          ..lineTo(15, 17)
+          ..lineTo(19, 12)
+          ..close();
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(19, 2, 10, 5),
+            const Radius.circular(2),
+          ),
+          fill,
+        );
+        canvas.drawPath(bottle, fill);
+        canvas.drawPath(bottle, outline);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(15, 26, 18, 9),
+            const Radius.circular(3),
+          ),
+          label,
+        );
+      case _ResinPackaging.detergentBottle:
+        final bottle = Path()
+          ..moveTo(15, 15)
+          ..lineTo(24, 15)
+          ..lineTo(29, 10)
+          ..lineTo(37, 10)
+          ..lineTo(37, 40)
+          ..quadraticBezierTo(37, 44, 33, 44)
+          ..lineTo(14, 44)
+          ..quadraticBezierTo(10, 44, 10, 40)
+          ..lineTo(10, 22)
+          ..quadraticBezierTo(10, 17, 15, 15)
+          ..close();
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(29, 6, 10, 6),
+            const Radius.circular(2),
+          ),
+          fill,
+        );
+        canvas.drawPath(bottle, fill);
+        canvas.drawPath(bottle, outline);
+        canvas.drawCircle(const Offset(18, 22), 3.5, label);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(16, 30, 17, 8),
+            const Radius.circular(2),
+          ),
+          label,
+        );
+      case _ResinPackaging.cup:
+        final cup = Path()
+          ..moveTo(14, 15)
+          ..lineTo(34, 15)
+          ..lineTo(31, 41)
+          ..quadraticBezierTo(31, 44, 28, 44)
+          ..lineTo(20, 44)
+          ..quadraticBezierTo(17, 44, 17, 41)
+          ..close();
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(11, 10, 26, 6),
+            const Radius.circular(3),
+          ),
+          fill,
+        );
+        canvas.drawPath(cup, fill);
+        canvas.drawPath(cup, outline);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(18, 25, 12, 8),
+            const Radius.circular(2),
+          ),
+          label,
+        );
+    }
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _ResinPackagingPainter oldDelegate) =>
+      packaging != oldDelegate.packaging || color != oldDelegate.color;
 }
 
 class _EmptyActivity extends StatelessWidget {
